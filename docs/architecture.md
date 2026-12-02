@@ -80,7 +80,7 @@ ddr3_init_done ──────────► g_rst_p = ~init_done
 | --- | --- |
 | Slice LUTs | 6538（10.31%） |
 | Slice Registers | 5645（4.45%） |
-| WNS / WHS | **+0.982 ns / +0.036 ns** |
+| WNS / WHS | **+0.982 ns / +0.057 ns** |
 | 关键时钟 | `clk_out2_pll` = 5 ns（200 MHz，MIG 域） |
 | bitstream | `ov5640_ddr3_tft.bit`（3.65 MB） |
 

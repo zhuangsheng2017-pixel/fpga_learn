@@ -97,7 +97,7 @@ synth_design completed successfully
 route_design completed successfully
 write_bitstream completed successfully
 
-RESULT WNS=0.982  WHS=0.036
+RESULT WNS=0.982  WHS=0.057
 Slice LUTs 6538（10.31%）  Slice Registers 5645（4.45%）
 ov5640_ddr3_tft.bit（3.65 MB）
 ```

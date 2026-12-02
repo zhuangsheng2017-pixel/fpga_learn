@@ -138,14 +138,15 @@ vivado -mode batch -source scripts/create_project.tcl
 | `mig_7series_1` | MIG 示例工程 | 本设计**没有**例化；保留作 MIG 独立参考 |
 | `wr_ddr3_fifo` / `rd_ddr3_fifo` | 跨时钟域缓冲 | 16↔128 位宽转换，写侧 `camera_pclk`、读侧 `clk_disp` |
 
-IP 目录是整份原样拷贝（含 `.xci`、`.veo`、`.dcp`、`*_sim_netlist.v/.vhdl`、`mig_a.prj`、
-`user_design` 下的 RTL 与 XDC）。
+IP 目录是"源"的原样拷贝：`.xci`、`.xml`、`.prj`、`user_design` 下的 RTL 与 XDC 都在仓库里；
+**生成物不进仓库**（`.dcp`、`*.veo`、`*_sim_netlist.*`、`hdl/` 等，`.gitignore` 已覆盖）。
 
-> 为什么连 `.dcp` 也不删：实测只留 `.xci` 时，工程直接 `synth` 会报
-> `ERROR: [Runs 36-527] DCP does not exist`。要么保留 `.dcp`，要么先
-> `generate_target all [get_ips]` 重新生成——脚本里两者都做了。
+> 为什么必须重新生成：只拿 `.xci` 直接 `synth` 会报
+> `ERROR: [Runs 36-527] DCP does not exist`。所以 `create_project.tcl` 会先
+> `generate_target all [get_ips]`；命令行流程（第 7 课）还要再补一步 `synth_ip`，
+> 才会产出 `mig_7series_0.dcp`。第一次跑约 10 分钟，之后有 dcp 就快。
 >
-> 注意：`mig_7series_0` 与 `mig_7series_1` 名字不同、但**不能互换**。
+> 注意：`mig_7series_0` 与 `mig_7series_1` 名字不同、但**不能互换**——顶层例化的是前者。
 
 ---
 

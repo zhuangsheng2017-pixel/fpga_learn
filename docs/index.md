@@ -21,3 +21,8 @@
 **Q：`hw/rtl` 和原工程一致吗？**
 逐字节一致（`file_list.md` 里有大小和来源）。唯一改动是课程里把部分文件转成了 UTF-8，
 `hw/` 下保持原样（GBK）。
+
+**Q：`hw/sim` 那三个 testbench 怎么跑？**
+它们是原工程的模块级 tb（`DVP_Capture_tb` / `ddr3_ctrl_2port_tb` / `fifo_axi4_adapter_tb`），
+没有配 `run_sim.tcl`——因为同样的事 `lessons/04`、`06` 用更完整的 tb 重做过了。
+想跑原 tb，用 `scripts/create_project.tcl` 建好工程后在 GUI 里 Run Simulation 即可。
