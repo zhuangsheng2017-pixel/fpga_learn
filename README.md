@@ -32,7 +32,10 @@ fpga_learn/
 │  ├─ 04_dvp_capture/                DVP 采集：字节流 → RGB565
 │  ├─ 05_ddr3_loopback/              FIFO ↔ AXI4：突发、wlast、地址自增、反压
 │  ├─ 06_ddr3_2port/                 双端口 DDR3：乒乓 + 1024 像素回环
-│  └─ 07_top_integrate/              顶层拼装：15 RTL + 4 真 IP，出 bit
+│  ├─ 07_top_integrate/              顶层拼装：15 RTL + 4 真 IP，出 bit
+│  ├─ 08_timing_sta/                 时序约束与 STA：约束分类、违例定位
+│  └─ 09_async_fifo/                 手写异步 FIFO：格雷码 + 两级同步
+
 ├─ scripts/
 │  ├─ create_project.tcl             一键重建主工程
 │  └─ build_lessons.ps1              一键跑完七课的仿真
@@ -163,6 +166,8 @@ IP 目录是"源"的原样拷贝：`.xci`、`.xml`、`.prj`、`user_design` 下�
 | [05 FIFO↔AXI](lessons/05_ddr3_loopback/README.md) | 突发、wlast、地址自增怎么配合？ | 64 拍回环 0 错误 |
 | [06 双端口](lessons/06_ddr3_2port/README.md) | 读写为什么必须"乒乓"？ | 1024 像素回环 0 错误 |
 | [07 顶层拼装](lessons/07_top_integrate/README.md) | 把 1–6 拼起来还能跑多快？ | WNS 0.982 ns，6538 LUT / 5645 FF，出 bit |
+| [08 时序与 STA](lessons/08_timing_sta/README.md) | 约束在约束什么？违例怎么定位？ | pclk 收到 4 ns 出 −0.481 ns 违例 |
+| [09 异步 FIFO](lessons/09_async_fifo/README.md) | 两个时钟之间怎么安全传数据？ | 500 个数跨 100/76.9 MHz，0 错误 |
 
 跑法（在课目录下）：
 
