@@ -22,6 +22,7 @@ fpga_learn/
 │  ├─ ip/                            5 个 IP（pll / mig_7series_0 / mig_7series_1 /
 │  │                                 wr_ddr3_fifo / rd_ddr3_fifo）
 │  ├─ constrs/io.xdc                 引脚 + IOSTANDARD
+│  ├─ constrs/timing.xdc             时序约束（输入/输出延时、异步时钟组、false path）
 │  └─ sim/                           3 个模块级 testbench
 ├─ lessons/                      ← 七课练习（每课自成一体，可直接跑）
 │  ├─ README.md                      课程表 + 精讲模板 + 节奏约定

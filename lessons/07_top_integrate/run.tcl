@@ -32,7 +32,9 @@ foreach sub {
     }
 }
 puts "== RTL 文件：[llength $rtl_files] 个"
-set xdc_files [list [file join $root hw constrs io.xdc]]
+set xdc_files [list \
+    [file join $root hw constrs io.xdc]    \
+    [file join $root hw constrs timing.xdc]]
 set ip_files  [list \
     [file join $root hw ip pll pll.xci]                    \
     [file join $root hw ip mig_7series_0 mig_7series_0.xci] \

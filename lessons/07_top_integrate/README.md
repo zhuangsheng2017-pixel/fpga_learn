@@ -122,6 +122,37 @@ ov5640_ddr3_tft.bit（3.65 MB）
 
 ---
 
+### 改进：把 112 个"没人管"的寄存器收进时序分析
+
+第一版工程只有 `create_clock(clk50m)` 一条约束。`report_timing_summary` 的
+`check_timing` 把它戳穿了：
+
+| 检查项 | 改进前 | 改进后 |
+| --- | ---: | ---: |
+| 没有时钟的寄存器 | **112 个**（全是 `camera_pclk` 域） | 0 |
+| 没有 input delay 的输入端口 | **11 个** | 0 |
+| 没有 output delay 的输出端口 | **24 个** | 1（`TFT_clk` 自身，时钟输出不需要） |
+
+补上 `hw/constrs/timing.xdc` 之后，各域余量：
+
+| 时钟域 | 周期 | WNS | 端点数 |
+| --- | ---: | ---: | ---: |
+| `pclk`（摄像头） | 20 ns | **14.380 ns** | 216 |
+| `clk_out4_pll`（TFT） | 30 ns | **25.802 ns** | 189 |
+| `clk_out2_pll`（MIG） | 5 ns | 2.499 ns | 126 |
+| 全设计 | —— | **0.982 ns** | 16065 |
+
+**一条违例都没有**，瓶颈仍在 MIG 的 200 MHz 域。
+
+这四类约束分别是：源同步输入（`set_input_delay`）、转发时钟输出
+（同频虚拟时钟 + `set_output_delay`）、异步时钟组（`set_clock_groups`）、
+慢速信号（`set_false_path`）——细节和踩坑写在
+[docs/architecture.md](../../docs/architecture.md#7-时序约束本项目踩过的最大坑)。
+
+> **教训**：WNS 只统计"已约束的路径"。112 个寄存器没有时钟时，报告照样"0 违例"。
+> 所以看时序报告，第一眼应该看 `check_timing`，不是 WNS。
+
+---
 ## 6. 和前六课的关系
 
 | 课 | 在顶层里对应哪一块 | 验证方式 |

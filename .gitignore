@@ -23,14 +23,16 @@ _scratch/
 # IP 生成物：generate_target / synth_ip 会重新生成，不进仓库
 # （.xci / .xml / .dcp / user_design 这些"源"要保留）
 # ---------------------------------------------------------------------------
-ip/*/hdl/
-ip/*/sim/
-ip/*/simulation/
-ip/*/synth/
-ip/*/_tmp/
-ip/*/.Xil/
-ip/*/*_sim_netlist.*
-ip/*/*_stub.*
+**/ip/**/hdl/
+**/ip/**/sim/
+**/ip/**/simulation/
+**/ip/**/synth/
+**/ip/**/_tmp/
+**/ip/**/.Xil/
+**/ip/**/*_sim_netlist.*
+**/ip/**/*_stub.*
+**/ip/**/*.dcp
+**/ip/**/*.veo
 # 编辑器 / 系统
 .vscode/
 .DS_Store

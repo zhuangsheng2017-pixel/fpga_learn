@@ -1,7 +1,7 @@
 Copyright 1986-2018 Xilinx, Inc. All Rights Reserved.
 ------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2018.3 (win64) Build 2405991 Thu Dec  6 23:38:27 MST 2018
-| Date         : Wed Dec  2 16:42:45 2026
+| Date         : Wed Dec  2 19:32:22 2026
 | Host         : zhuangsheng running 64-bit major release  (build 9200)
 | Command      : report_utilization -file C:/Users/12614/Desktop/ch46_acx720_ov5640_ddr3_tft/fpga_learn/lessons/07_top_integrate/util.rpt
 | Design       : ov5640_ddr3_tft
@@ -69,9 +69,9 @@ Table of Contents
 +--------------------------------------------+------+-------+-----------+-------+
 |                  Site Type                 | Used | Fixed | Available | Util% |
 +--------------------------------------------+------+-------+-----------+-------+
-| Slice                                      | 2366 |     0 |     15850 | 14.93 |
-|   SLICEL                                   | 1549 |     0 |           |       |
-|   SLICEM                                   |  817 |     0 |           |       |
+| Slice                                      | 2342 |     0 |     15850 | 14.78 |
+|   SLICEL                                   | 1556 |     0 |           |       |
+|   SLICEM                                   |  786 |     0 |           |       |
 | LUT as Logic                               | 5950 |     0 |     63400 |  9.38 |
 |   using O5 output only                     |    0 |       |           |       |
 |   using O6 output only                     | 4580 |       |           |       |
@@ -86,10 +86,10 @@ Table of Contents
 |     using O6 output only                   |  130 |       |           |       |
 |     using O5 and O6                        |    0 |       |           |       |
 | Slice Registers                            | 5645 |     0 |    126800 |  4.45 |
-|   Register driven from within the Slice    | 3298 |       |           |       |
-|   Register driven from outside the Slice   | 2347 |       |           |       |
-|     LUT in front of the register is unused | 1273 |       |           |       |
-|     LUT in front of the register is used   | 1074 |       |           |       |
+|   Register driven from within the Slice    | 3312 |       |           |       |
+|   Register driven from outside the Slice   | 2333 |       |           |       |
+|     LUT in front of the register is unused | 1265 |       |           |       |
+|     LUT in front of the register is used   | 1068 |       |           |       |
 | Unique Control Sets                        |  259 |       |     15850 |  1.63 |
 +--------------------------------------------+------+-------+-----------+-------+
 * Note: Available Control Sets calculated as Slice Registers / 8, Review the Control Sets Report for more information regarding control sets.

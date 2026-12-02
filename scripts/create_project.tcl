@@ -41,7 +41,7 @@ proc collect {dir pattern} {
 set rtl_files [collect [file join $root hw rtl] *.v]
 set tb_files  [collect [file join $root hw sim] *.v]
 set ip_files  [collect [file join $root hw ip]  *.xci]
-set xdc_file  [file join $root hw constrs io.xdc]
+set xdc_file  [list [file join $root hw constrs io.xdc] [file join $root hw constrs timing.xdc]]
 
 puts "== 源文件：RTL [llength $rtl_files] 个，TB [llength $tb_files] 个，IP [llength $ip_files] 个"
 

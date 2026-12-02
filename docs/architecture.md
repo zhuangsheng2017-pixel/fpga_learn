@@ -102,3 +102,55 @@ ddr3_init_done ──────────► g_rst_p = ~init_done
  └─ disp_driver 每行/每帧请求数据 ←  rd_ddr3_fifo  ← 第 2 课
       └─ TFT 上出现画面
 ```
+
+## 7. 时序约束（本项目踩过的最大坑）
+
+一开始整个工程只有 `create_clock -period 20 [get_ports clk50m]` 这一条约束。
+`report_timing_summary` 的 `check_timing` 直接暴露了问题：
+
+| 检查项 | 补约束前 | 补约束后 |
+| --- | ---: | ---: |
+| 没有时钟的寄存器 | **112 个**（全是 `camera_pclk` 域） | 0 |
+| 没有 input delay 的输入端口 | **11 个**（DVP 数据/href/vsync） | 0 |
+| 没有 output delay 的输出端口 | **24 个**（TFT + LED + I2C + XCLK） | 1（`TFT_clk` 本身，时钟输出不需要） |
+
+现在这些约束在 `hw/constrs/timing.xdc` 里，分四类：
+
+```tcl
+# 1) 摄像头：源同步输入（摄像头随 pclk 一起发数据）
+create_clock -period 20.000 -name pclk [get_ports camera_pclk]
+set_input_delay -clock pclk -max 2.000 [get_ports {camera_data[*] camera_href camera_vsync}]
+set_input_delay -clock pclk -min 0.500 [get_ports {camera_data[*] camera_href camera_vsync}]
+
+# 2) TFT：转发时钟输出，用同频虚拟时钟做参考
+create_clock -period 30.000 -name virt_tft
+set_output_delay -clock virt_tft -max 5.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs TFT_de}]
+
+# 3) 真正异步的时钟域（跨域只经过异步 FIFO）
+set_clock_groups -asynchronous -group [get_clocks pclk] -group [get_clocks clk_out1_pll] ...
+
+# 4) 慢速信号不跑时序
+set_false_path -to [get_ports {led[*]}]
+set_false_path -to [get_ports {camera_sclk}]
+```
+
+### 补完之后的各域余量
+
+| 时钟域 | 周期 | WNS | 端点数 |
+| --- | ---: | ---: | ---: |
+| `pclk`（摄像头采集） | 20 ns（按 50 MHz 收紧） | **14.380 ns** | 216 |
+| `clk_out4_pll`（TFT 像素） | 30 ns | **25.802 ns** | 189 |
+| `clk_out2_pll`（MIG 200 MHz） | 5 ns | 2.499 ns | 126 |
+| 全设计 | —— | **0.982 ns** | 16065 |
+
+结论：**补齐约束之后一条违例都没有**，瓶颈仍然在 MIG 内部的 200 MHz 域（0.982 ns）。
+这也反面说明：如果只写 `create_clock(clk50m)`，112 个寄存器"没人管"，
+WNS 报告里的"通过"是假的。
+
+### 三条经验
+
+1. **`check_timing` 比 WNS 更该先看**：WNS 是"已约束路径里最差的"，未约束路径它根本不算。
+2. **输入/输出延时是"板级假设"**：2 ns / 5 ns 都是估算值，真实值要靠示波器或 IBIS 仿真。
+   把假设写进注释，比写一个看起来精确的数字更有价值。
+3. **异步域要显式声明**（`set_clock_groups`），否则工具会拿两个不相关时钟做悲观分析，
+   要么误报违例，要么逼你做无意义的 CDC 同步。
