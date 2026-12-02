@@ -225,6 +225,10 @@ powershell -ExecutionPolicy Bypass -File scripts\build_lessons.ps1
 
    CI（`.github/workflows/ci.yml`）每次 push 跑的就是这一条；**它不跑综合和仿真**，
    因为没有 Vivado license，这一点在 CI 文件里也写明了。
+9. **踩过的坑**：手动删过 `hw/ip/*/hdl` 之类的产物后，再跑综合可能报
+   `ERROR: [Synth 8-439] module 'pll' not found`。原因是 IP 的 `.dcp` 还在、
+   `synth_ip` 被跳过，但生成的逻辑源码没了。解法：把对应 IP 目录下的 `*.dcp`
+   一起删掉（或整目录只留 `.xci/.xml/.prj`），让流程重新 `generate_target` + `synth_ip`。
 
 ---
 
