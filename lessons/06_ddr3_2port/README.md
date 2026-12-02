@@ -1,5 +1,7 @@
 # 第 6 课 · 双端口 DDR3 控制器（乒乓）
 
+> 📚 [← 上一课](../05_ddr3_loopback/README.md) · [课程表](../README.md) · [下一课 →](../07_top_integrate/README.md)
+
 > 第 5 课解决了"FIFO 和 AXI 怎么对话"，这一课把两个方向装进同一个模块，
 > 加上真实工程里的 `ddr3_ctrl_2port` 封装，验证**写进去的像素能按同样顺序读回来**。
 

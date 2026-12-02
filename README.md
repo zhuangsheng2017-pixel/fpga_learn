@@ -8,6 +8,20 @@ DDR3 缓存、5 寸 TFT 显示）为蓝本，做两件事：
 2. **九课精讲**（`lessons/`）：从点灯到完整工程的逐级练习，每课一个核心问题，
    自带 testbench、实测数据和动手实验。
 
+## 0. 30 秒速览
+
+- **它是什么**：ACX720-V3 开发板上 **OV5640 采集 → DDR3 缓存 → TFT 显示**的完整复刻，
+  外加九课"从点灯到拼装"的精讲（每课一个核心问题 + 可跑的 testbench + 实测数据）。
+- **想看结构** → [docs/architecture.md](docs/architecture.md)（数据通路 / 四个时钟域 / 地址映射）
+- **想跟着学** → [lessons/README.md](lessons/README.md)（课程表 + 学习路径）
+- **想准备面试** → [docs/interview.md](docs/interview.md)（简历条目 / 3 分钟讲述 / 高频题）
+- **想上板** → [docs/board_bringup.md](docs/board_bringup.md)（10 个检查点 + ILA 探针）
+
+**状态**：RTL / 仿真 / 综合 / 实现 / bit 全部完成（WNS 0.982 ns，6538 LUT）；
+**上板实测待硬件到货**，到货后按上板剧本走一遍即可。
+
+---
+
 ```
 fpga_learn/
 ├─ README.md                     ← 本文件：总览与导航
@@ -41,8 +55,9 @@ fpga_learn/
 ├─ scripts/
 │  ├─ create_project.tcl             一键重建主工程
 │  └─ build_lessons.ps1              一键跑完各课仿真（08 无仿真会跳过）
-└─ archive/
-   └─ loose_v/                       上层目录里散落的 8 个 .v（去注释版，仅存档）
+├─ archive/
+│  └─ loose_v/                       上层目录里散落的 8 个 .v（去注释版，仅存档）
+└─ .github/workflows/ci.yml          CI：链接检查 + 布局检查 + 构建产物检查
 ```
 
 ### 仓库里提交什么、不提交什么
@@ -200,6 +215,16 @@ powershell -ExecutionPolicy Bypass -File scripts\build_lessons.ps1
 5. 引脚约束全部在 `hw/constrs/io.xdc`；MIG 自己的 `mig_7series_*_ooc.xdc` 在 IP 目录内部。
 6. 综合报 `module 'xxx' not found` 时，九成是 IP 没生成产物或顶层没设对，而不是源码问题。
    另外 Vivado 2018.3 对**中文路径**支持一般，遇到怪问题先把目录改成纯英文名。
+7. 编辑器规则在 `.editorconfig` 里：`hw/` 下的 `.v` 被显式标成"不要改编码和行尾"，
+   因为它们是逐字节复制的原工程文件；`lessons/` 下的才是可以随便改的 UTF-8。
+8. 仓库自检不需要 Vivado：
+
+   ```powershell
+   python scripts/ci/check_repo.py   # 链接 / 布局 / 有没有混进构建产物
+   ```
+
+   CI（`.github/workflows/ci.yml`）每次 push 跑的就是这一条；**它不跑综合和仿真**，
+   因为没有 Vivado license，这一点在 CI 文件里也写明了。
 
 ---
 

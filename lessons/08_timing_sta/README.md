@@ -1,11 +1,22 @@
 # 第 8 课 · 时序约束与静态时序分析（STA）
 
+> 📚 [← 上一课](../07_top_integrate/README.md) · [课程表](../README.md) · [下一课 →](../09_async_fifo/README.md)
+
 > 第 7 课的工程一开始只写了一条 `create_clock`，结果 `check_timing` 报出
 > **112 个寄存器没有时钟**——而 `WNS` 报告依然写着"0 违例"。
 > 这一课就讲清楚：**约束到底在约束什么，以及怎么从报告里定位问题。**
 
 ---
 
+**怎么跑**：本课没有 `run_sim.tcl`（它是"读报告 + 改约束"的课）。手工三步：
+
+1. 把 `hw/constrs/timing.xdc` 里 `pclk` 的 `-period 20.000` 改成 `4.000`；
+2. 跑第 7 课：`cd lessons\07_top_integrate` → `vivado -mode batch -source run.tcl`；
+3. 打开 `lessons\07_top_integrate\timing.rpt`，找 `pclk` 那一行（应变成负值），
+   再把它改回 `20.000` 并重跑一次，确认 WNS 恢复。
+
+> 为什么要手动：`run.tcl` 只有第一次跑（IP 的 dcp 还不存在）才会执行 `synth_ip`，
+> 之后复用 dcp。**改约束不影响这个流程**，但改完记得改回去。
 ## 0. 本课要回答的五个问题
 
 1. `create_clock -period 20` 这一行，Vivado 拿它去算什么？

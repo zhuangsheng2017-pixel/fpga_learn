@@ -1,0 +1,25 @@
+root = true
+
+# 通用规则：缩进、行尾、尾随空格
+[*]
+indent_style = space
+indent_size = 4
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = false
+
+[*.md]
+indent_size = 2
+
+# 主工程 RTL 是从原工程逐字节复制的（GBK 编码 + 原始行尾），
+# 编辑器**不要**改它的编码和行尾，否则"逐字一致"就没了
+[hw/**/*.v]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+
+# IP 目录整份原样保留，不要规范化
+[hw/ip/**]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset

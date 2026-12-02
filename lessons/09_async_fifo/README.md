@@ -1,5 +1,7 @@
 # 第 9 课 · 手写异步 FIFO 与跨时钟域
 
+> 📚 [← 上一课](../08_timing_sta/README.md) · [课程表](../README.md)
+
 > 前面几课一直在**用** Xilinx 的异步 FIFO（`wr_ddr3_fifo` / `rd_ddr3_fifo`）。
 > 这一课把它**写出来**——因为面试问"手写一个异步 FIFO"时，会说"我用了 IP"是不够的。
 

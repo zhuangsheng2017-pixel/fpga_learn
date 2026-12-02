@@ -1,0 +1,11 @@
+# 文档、脚本、课程代码：统一 LF，按文本处理
+* text=auto eol=lf
+
+# 主工程 RTL / IP / 产物：保持字节原样，绝不做换行转换
+hw/**/*.v      -text
+hw/ip/**       -text
+archive/**/*.v -text
+
+*.bit  -text
+*.dcp  -text
+*.bin  -text
