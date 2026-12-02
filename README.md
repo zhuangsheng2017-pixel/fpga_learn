@@ -5,7 +5,7 @@ DDR3 缓存、5 寸 TFT 显示）为蓝本，做两件事：
 
 1. **主工程**（`hw/`）：把真正参与综合的 RTL、用到的 IP、约束、重建脚本整份抽出，
    可以直接综合、实现、出 bit；
-2. **七课精讲**（`lessons/`）：从点灯到完整工程的逐级练习，每课一个核心问题，
+2. **九课精讲**（`lessons/`）：从点灯到完整工程的逐级练习，每课一个核心问题，
    自带 testbench、实测数据和动手实验。
 
 ```
@@ -25,7 +25,7 @@ fpga_learn/
 │  ├─ constrs/io.xdc                 引脚 + IOSTANDARD
 │  ├─ constrs/timing.xdc             时序约束（输入/输出延时、异步时钟组、false path）
 │  └─ sim/                           3 个模块级 testbench
-├─ lessons/                      ← 七课练习（每课自成一体，可直接跑）
+├─ lessons/                      ← 九课练习（每课自成一体，可直接跑）
 │  ├─ README.md                      课程表 + 精讲模板 + 节奏约定
 │  ├─ 01_led_flow/                   1 Hz 流水灯：工具链 + 计数器 + 仿真
 │  ├─ 02_tft_colorbar/               TFT 彩条：disp_driver + 800×480 时序
@@ -39,7 +39,7 @@ fpga_learn/
 
 ├─ scripts/
 │  ├─ create_project.tcl             一键重建主工程
-│  └─ build_lessons.ps1              一键跑完七课的仿真
+│  └─ build_lessons.ps1              一键跑完各课仿真（08 无仿真会跳过）
 └─ archive/
    └─ loose_v/                       上层目录里散落的 8 个 .v（去注释版，仅存档）
 ```
@@ -154,7 +154,7 @@ IP 目录是"源"的原样拷贝：`.xci`、`.xml`、`.prj`、`user_design` 下�
 
 ---
 
-## 4. 七课练习
+## 4. 九课练习
 
 每课都是一个能独立跑通的小工程：自己的 RTL、testbench、约束、脚本和精讲 README。
 
