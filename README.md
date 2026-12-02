@@ -15,7 +15,8 @@ fpga_learn/
 │  ├─ index.md                       文档导航
 │  ├─ architecture.md                数据通路 / 时钟域 / 复位 / 地址映射
 │  ├─ pinout.md                      引脚表（ACX720-V3）
-│  └─ file_list.md                   每个文件的来源路径与大小
+│  ├─ file_list.md                   每个文件的来源路径与大小
+│  └─ interview.md                   面试准备：简历条目 / 3 分钟讲述 / 高频题 / 上板排查
 ├─ hw/                           ← 主工程（可综合）
 │  ├─ rtl/                           15 个 .v（top / camera_init / DVP_Capture /
 │  │                                 ddr3_ctrl_2port / disp_driver / sim_dat_gen）

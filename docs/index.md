@@ -5,6 +5,7 @@
 | [architecture.md](architecture.md) | 数据通路、四个时钟域、复位策略、DDR3 地址映射、资源与时序预算 | 想知道"整体怎么转起来的" |
 | [pinout.md](pinout.md) | ACX720-V3 的时钟/复位/LED/摄像头/TFT 引脚表 | 上板接线、改约束 |
 | [file_list.md](file_list.md) | 每个文件的来源路径与大小（相对原工程） | 核对"这个文件是不是原样搬过来的" |
+| [interview.md](interview.md) | 简历条目、3 分钟讲述、高频题要点、上板排查顺序 | 准备面试 / 复盘项目 |
 
 根目录 [README.md](../README.md) 是总览与导航；课程在 [../lessons/](../lessons/README.md)。
 
