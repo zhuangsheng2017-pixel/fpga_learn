@@ -144,6 +144,51 @@ rclk = 76.9 MHz（13 ns），每 3 拍读 2 个 → 51.3 M 次/秒
 
 ---
 
+### 5.4 顺带加了断言——但真相比想象复杂
+
+一开始写的是 SystemVerilog 的 `assert property`，结果 Vivado 2018.3 的 xsim 直接忽略：
+
+```
+WARNING: [XSIM 43-4127] The "System Verilog Assertion" is not supported yet for simulation.
+         The statement will be ignored.
+WARNING: [#UNDEF] Unsupported feature in assertion/property/seq past
+```
+
+**静默失效比不写更危险**：你以为在验证，其实一条都没跑。所以改成纯 Verilog 的过程式检查器
+`sim/fifo_checker.v`——任何仿真器都能跑，也不依赖 SV 支持。
+
+它检查三条性质：
+
+| 编号 | 性质 | 怎么查 |
+| --- | --- | --- |
+| P1 | 满的时候写不进去 | 上一拍 `wfull && wen`，这一拍 `wbin` 必须没动 |
+| P2 | 空的时候读不出来 | 上一拍 `rempty && ren`，这一拍 `rbin` 必须没动 |
+| P3 | 占用不超过深度 | `occ = wbin − rbin_sync ≤ DEPTH` |
+
+正常跑的结果：`断言：P1 0 / P2 0 / P3 0`。
+
+**反向验证**（把 `wbin + (wen && !wfull)` 改成 `wbin + wen`，即满的时候照样写）：
+
+```
+[575 ns] ASSERT P1 违反：满的时候写指针动了
+断言：P1(满时写) 1 / P2(空时读) 0 / P3(不超深度) 0
+==== 失败：共 530 个错误 ====
+```
+
+检查器确实在工作——**断言要能被"故意写坏"验证过，才算真的会用**。
+
+写这个检查器时踩了两个坑，都值得记：
+
+1. **跨域信号直接采样 → 误报**：P3 一开始直接读另一个时钟域的 `rbin`，
+   它跳变的那一拍会采到新旧混合值，算出"占用 14 > 深度 16"这种自相矛盾的结论。
+   改成"读指针连续两拍没变才检查"。
+2. **位宽的上下文陷阱**：`(wbin - rbin) > DEPTH` 在 32 位上下文里做减法，
+   指针回绕时差值是负数，被当成无符号大数 → 误报。必须先算成同宽度的
+   `wire [AW:0] occ` 再比较。
+
+`sim/fifo_sva_reference.sv` 保留了 SVA 的写法，换 Questa / Verilator 可以直接用。
+
+---
 ## 6. 和第 6 课的对应关系：FIFO 深度怎么算
 
 第 6 课里 `FIFO_ADDR_DEPTH = 64`（拍），突发长度 32 拍。为什么？

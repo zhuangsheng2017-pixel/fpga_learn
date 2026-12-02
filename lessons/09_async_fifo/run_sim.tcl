@@ -8,7 +8,8 @@ create_project async_fifo_sim [file join $here prj sim] -part $part -force
 set_property target_language Verilog [current_project]
 
 add_files -norecurse -fileset sources_1 [list [file join $here rtl async_fifo.v]]
-add_files -norecurse -fileset sim_1     [list [file join $here sim tb_async_fifo.v]]
+add_files -norecurse -fileset sim_1     [list [file join $here sim tb_async_fifo.v] \
+                                              [file join $here sim fifo_checker.v]]
 
 set_property source_mgmt_mode None [current_project]
 set_property -quiet top async_fifo    [get_filesets sources_1]

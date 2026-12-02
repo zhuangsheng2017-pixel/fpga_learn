@@ -15,7 +15,7 @@
 | [06_ddr3_2port](06_ddr3_2port/README.md) | 写端口和读端口为什么必须"乒乓"？ | ✅ 1024 像素回环，0 错误 |
 | [07_top_integrate](07_top_integrate/README.md) | 把 1–6 拼成完整工程，调画面 | ✅ 综合+实现+bit（WNS 0.982 ns） |
 | [08_timing_sta](08_timing_sta/README.md) | 约束到底在约束什么？违例怎么定位？ | ✅ 文档 + 实测（pclk 收到 4 ns 出违例） |
-| [09_async_fifo](09_async_fifo/README.md) | 两个时钟之间怎么安全传数据？ | ✅ 500 个数跨 100/76.9 MHz，0 错误 |
+| [09_async_fifo](09_async_fifo/README.md) | 两个时钟之间怎么安全传数据？ | ✅ 500 个数跨 100/76.9 MHz，0 错误 + 3 条断言 |
 
 ## 每一课的固定结构（精讲模板）
 

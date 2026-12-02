@@ -37,6 +37,18 @@ module tb_async_fifo;
     );
 
     //------------------------------------------------------------------
+    // SVA 断言：绑到 FIFO 内部信号上（层次化引用，生产代码不用改）
+    //------------------------------------------------------------------
+    wire [2:0] chk_err;
+
+    fifo_checker #(.AW(AW)) u_chk (
+        .wclk  (wclk),   .wrst_n(wrst_n), .wen(wen), .wfull(wfull),
+        .wbin  (u_fifo.wbin),
+        .rclk  (rclk),   .rrst_n(rrst_n), .ren(ren), .rempty(rempty),
+        .rbin  (u_fifo.rbin),
+        .err_flags(chk_err)
+    );
+    //------------------------------------------------------------------
     // 写侧：每 4 拍写 3 个
     //------------------------------------------------------------------
     integer wcnt = 0;       // 已经"发起"的写次数
@@ -122,6 +134,9 @@ module tb_async_fifo;
         $display("写：发起 %0d 次，接收 %0d 次；FIFO 满 %0d 拍（其中带写 %0d 拍）",
                  wcnt, wacc, full_hits, wr_while_full);
         $display("读：读出 %0d 个；FIFO 空 %0d 拍", rcnt, empty_hits);
+        $display("断言：P1(满时写) %0d / P2(空时读) %0d / P3(不超深度) %0d",
+                 chk_err[0], chk_err[1], chk_err[2]);
+        if (|chk_err) errs = errs + 1;
         if (rcnt !== NW) errs = errs + 1;
         if (errs == 0)
             $display("==== 通过：%0d 个数跨两个异步时钟原样搬过去，顺序一致 ====", NW);
