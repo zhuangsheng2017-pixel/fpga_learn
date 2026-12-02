@@ -10,7 +10,7 @@
 1. 15 个 `.v` 的例化关系到底是什么？（谁连谁、时钟怎么分域）
 2. 4 个 IP 里哪些是"必须的"，哪些只是参考？（`mig_7series_1` 用不用？）
 3. 真 MIG 参与综合后，时序数字变成了什么样？为什么 WNS 从 26 ns 掉到 1 ns？
-4. 为什么这一课要**复用仓库根目录**的 `rtl/` 和 `ip/`，而不是像前几课那样再拷一份？
+4. 为什么这一课要**复用仓库根目录的 `hw/rtl/` 和 `hw/ip/`，而不是像前几课那样再拷一份？
 
 ---
 
@@ -52,7 +52,7 @@ ov5640_ddr3_tft (顶层)
 
 ---
 
-## 3. 为什么要复用根目录的 `rtl/` 和 `ip/`
+## 3. 为什么要复用根目录的 `hw/rtl/` 和 `hw/ip/`
 
 前六课都"自带一份"，是为了**能独立跑、能改**。这一课反过来：
 
@@ -73,7 +73,7 @@ ov5640_ddr3_tft (顶层)
 ERROR: [Synth 8-439] module 'i2c_control' not found  [rtl/camera_init/camera_init.v:128]
 ```
 
-因为 `rtl/camera_init/i2c_control/` 是**第二层**子目录，`glob -directory $dir *.v`
+因为 `hw/rtl/camera_init/i2c_control/` 是**第二层**子目录，`glob -directory $dir *.v`
 扫不到。改成显式列出所有子目录（写死最稳，batch 模式下递归 proc 还容易出别的岔子）。
 
 ### 坑 2：`synth_ip` 每次都重跑 MIG，一次 10 分钟

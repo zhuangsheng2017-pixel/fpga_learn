@@ -38,10 +38,10 @@ proc collect {dir pattern} {
     return $out
 }
 
-set rtl_files [collect [file join $root rtl] *.v]
-set tb_files  [collect [file join $root sim] *.v]
-set ip_files  [collect [file join $root ip]  *.xci]
-set xdc_file  [file join $root constrs io.xdc]
+set rtl_files [collect [file join $root hw rtl] *.v]
+set tb_files  [collect [file join $root hw sim] *.v]
+set ip_files  [collect [file join $root hw ip]  *.xci]
+set xdc_file  [file join $root hw constrs io.xdc]
 
 puts "== 源文件：RTL [llength $rtl_files] 个，TB [llength $tb_files] 个，IP [llength $ip_files] 个"
 
@@ -54,7 +54,7 @@ add_files -norecurse -fileset constrs_1 $xdc_file
 add_files -norecurse -fileset sources_1 $ip_files
 
 # disp_driver.v 里 `include "disp_parameter_cfg.v"
-set_property include_dirs [list [file join $root rtl disp_driver]] [get_filesets sources_1]
+set_property include_dirs [list [file join $root hw rtl disp_driver]] [get_filesets sources_1]
 
 set_property top ov5640_ddr3_tft [get_filesets sources_1]
 set_property top DVP_Capture_tb  [get_filesets sim_1]

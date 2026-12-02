@@ -12,29 +12,29 @@
 
 ---
 
-## 1. RTL（15 个，`rtl/`）
+## 1. RTL（15 个，`hw/rtl/`）
 
 | 本目录路径 | 源路径 | 字节 |
 | --- | --- | ---: |
-| `rtl\top\ov5640_ddr3_tft.v` | `sources_1\top\ov5640_ddr3_tft.v` | 8 231 |
-| `rtl\camera_init\camera_init.v` | `sources_1\camera_init\camera_init.v` | 5 684 |
-| `rtl\camera_init\ov5640_init_table_rgb.v` | `sources_1\camera_init\ov5640_init_table_rgb.v` | 11 627 |
-| `rtl\camera_init\ov5640_init_table_jpeg.v` | `sources_1\camera_init\ov5640_init_table_jpeg.v` | 11 463 |
-| `rtl\camera_init\ov7725_init_table_rgb.v` | `sources_1\camera_init\ov7725_init_table_rgb.v` | 4 388 |
-| `rtl\camera_init\i2c_control\i2c_control.v` | `sources_1\camera_init\i2c_control\i2c_control.v` | 6 069 |
-| `rtl\camera_init\i2c_control\i2c_bit_shift.v` | `sources_1\camera_init\i2c_control\i2c_bit_shift.v` | 9 198 |
-| `rtl\DVP_Capture\DVP_Capture.v` | `sources_1\DVP_Capture\DVP_Capture.v` | 3 675 |
-| `rtl\ddr3_ctrl_2port\ddr3_ctrl_2port.v` | `sources_1\ddr3_ctrl_2port\ddr3_ctrl_2port.v` | 10 771 |
-| `rtl\ddr3_ctrl_2port\fifo_axi4_adapter\fifo_axi4_adapter.v` | `sources_1\ddr3_ctrl_2port\fifo_axi4_adapter\fifo_axi4_adapter.v` | 11 174 |
-| `rtl\ddr3_ctrl_2port\fifo_axi4_adapter\fifo_to_axi4.v` | `sources_1\ddr3_ctrl_2port\fifo_axi4_adapter\fifo_to_axi4.v` | 8 741 |
-| `rtl\ddr3_ctrl_2port\fifo_axi4_adapter\axi4_to_fifo.v` | `sources_1\ddr3_ctrl_2port\fifo_axi4_adapter\axi4_to_fifo.v` | 6 674 |
-| `rtl\disp_driver\disp_driver.v` | `sources_1\disp_driver\disp_driver.v` | 3 365 |
-| `rtl\disp_driver\disp_parameter_cfg.v` | `sources_1\disp_driver\disp_parameter_cfg.v` | 6 397 |
-| `rtl\sim_dat_gen\sim_dat_gen.v` | `sources_1\sim_dat_gen\sim_dat_gen.v` | 1 655 |
+| `hw\rtl\top\ov5640_ddr3_tft.v` | `sources_1\top\ov5640_ddr3_tft.v` | 8 231 |
+| `hw\rtl\camera_init\camera_init.v` | `sources_1\camera_init\camera_init.v` | 5 684 |
+| `hw\rtl\camera_init\ov5640_init_table_rgb.v` | `sources_1\camera_init\ov5640_init_table_rgb.v` | 11 627 |
+| `hw\rtl\camera_init\ov5640_init_table_jpeg.v` | `sources_1\camera_init\ov5640_init_table_jpeg.v` | 11 463 |
+| `hw\rtl\camera_init\ov7725_init_table_rgb.v` | `sources_1\camera_init\ov7725_init_table_rgb.v` | 4 388 |
+| `hw\rtl\camera_init\i2c_control\i2c_control.v` | `sources_1\camera_init\i2c_control\i2c_control.v` | 6 069 |
+| `hw\rtl\camera_init\i2c_control\i2c_bit_shift.v` | `sources_1\camera_init\i2c_control\i2c_bit_shift.v` | 9 198 |
+| `hw\rtl\DVP_Capture\DVP_Capture.v` | `sources_1\DVP_Capture\DVP_Capture.v` | 3 675 |
+| `hw\rtl\ddr3_ctrl_2port\ddr3_ctrl_2port.v` | `sources_1\ddr3_ctrl_2port\ddr3_ctrl_2port.v` | 10 771 |
+| `hw\rtl\ddr3_ctrl_2port\fifo_axi4_adapter\fifo_axi4_adapter.v` | `sources_1\ddr3_ctrl_2port\fifo_axi4_adapter\fifo_axi4_adapter.v` | 11 174 |
+| `hw\rtl\ddr3_ctrl_2port\fifo_axi4_adapter\fifo_to_axi4.v` | `sources_1\ddr3_ctrl_2port\fifo_axi4_adapter\fifo_to_axi4.v` | 8 741 |
+| `hw\rtl\ddr3_ctrl_2port\fifo_axi4_adapter\axi4_to_fifo.v` | `sources_1\ddr3_ctrl_2port\fifo_axi4_adapter\axi4_to_fifo.v` | 6 674 |
+| `hw\rtl\disp_driver\disp_driver.v` | `sources_1\disp_driver\disp_driver.v` | 3 365 |
+| `hw\rtl\disp_driver\disp_parameter_cfg.v` | `sources_1\disp_driver\disp_parameter_cfg.v` | 6 397 |
+| `hw\rtl\sim_dat_gen\sim_dat_gen.v` | `sources_1\sim_dat_gen\sim_dat_gen.v` | 1 655 |
 
 模块名与文件名一致，唯 `disp_parameter_cfg.v` 例外（纯参数文件，被 `` `include ``）。
 
-## 2. Testbench（3 个，`sim/`）
+## 2. Testbench（3 个，`hw/sim/`）
 
 | 本目录路径 | 源路径 | 字节 |
 | --- | --- | ---: |
@@ -50,7 +50,7 @@
 | --- | --- | ---: | ---: |
 | `constrs\io.xdc` | `constrs_1\new\io.xdc` | 101 | 5 103 |
 
-## 4. IP（5 个，`ip/`）
+## 4. IP（5 个，`hw/ip/`）
 
 | IP | 文件数 | 大小 | 来源 | 关键配置 |
 | --- | ---: | ---: | --- | --- |
@@ -65,7 +65,7 @@
 `.dcp` / 仿真网表虽然属于“生成物”，但缺失时工程首次 `synth` 会报 `[Runs 36-527] DCP does not exist`，
 所以原样保留。
 
-## 5. 上层目录散放的 .v（8 个，`reference/loose_v/`）
+## 5. 上层目录散放的 .v（8 个，`archive/loose_v/`）
 
 | 文件 | 字节 | 与 `rtl/` 工程版的关系 |
 | --- | ---: | --- |

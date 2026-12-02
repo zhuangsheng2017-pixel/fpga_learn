@@ -27,17 +27,17 @@ foreach sub {
     DVP_Capture ddr3_ctrl_2port ddr3_ctrl_2port/fifo_axi4_adapter
     disp_driver sim_dat_gen
 } {
-    foreach f [glob -nocomplain -directory [file join $root rtl $sub] *.v] {
+    foreach f [glob -nocomplain -directory [file join $root hw rtl $sub] *.v] {
         lappend rtl_files $f
     }
 }
 puts "== RTL 文件：[llength $rtl_files] 个"
-set xdc_files [list [file join $root constrs io.xdc]]
+set xdc_files [list [file join $root hw constrs io.xdc]]
 set ip_files  [list \
-    [file join $root ip pll pll.xci]                    \
-    [file join $root ip mig_7series_0 mig_7series_0.xci] \
-    [file join $root ip wr_ddr3_fifo wr_ddr3_fifo.xci]  \
-    [file join $root ip rd_ddr3_fifo rd_ddr3_fifo.xci]  ]
+    [file join $root hw ip pll pll.xci]                    \
+    [file join $root hw ip mig_7series_0 mig_7series_0.xci] \
+    [file join $root hw ip wr_ddr3_fifo wr_ddr3_fifo.xci]  \
+    [file join $root hw ip rd_ddr3_fifo rd_ddr3_fifo.xci]  ]
 
 puts "===== 1) 建工程（[llength $rtl_files] 个 RTL，4 个 IP）====="
 create_project ov5640_top [file join $here prj impl] -part $part -force
