@@ -38,3 +38,12 @@ _scratch/
 .DS_Store
 Thumbs.db
 desktop.ini
+# Vivado GUI 工程：只提交 .xpr，其余是打开时生成的
+apps/*/gui/**/*.cache/
+apps/*/gui/**/*.hw/
+apps/*/gui/**/*.runs/
+apps/*/gui/**/*.sim/
+apps/*/gui/**/*.srcs/
+apps/*/gui/**/*.gen/
+apps/*/gui/**/*.ip_user_files/
+vivado_prj/
