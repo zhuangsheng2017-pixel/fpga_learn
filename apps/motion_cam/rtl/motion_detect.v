@@ -139,7 +139,9 @@ module motion_detect #(
     // 3) 查询口（OSD 用）
     //------------------------------------------------------------------
     wire [31:0] qi = (qy[15:1]) * WDS + qx[15:1];
-    assign contour_q = ct[qi] && (ctag[qi] == frame_id);
+    // 显示侧用"上一帧"的轮廓：本帧的轮廓要等形态学 4 级流水走完才写得进来，
+    // 直接读当前帧会读到还没写的格子（这就是之前轮廓残缺、位置偏的根因）。
+    assign contour_q = ct[qi] && (ctag[qi] == (frame_id - 2'd1));
 
     integer i;
     initial begin

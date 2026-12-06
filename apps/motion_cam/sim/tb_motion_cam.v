@@ -53,6 +53,7 @@ module tb_motion_cam;
     always @(posedge clk) if (de_out && rgb_out == 16'h07E0) edges_seen = edges_seen + 1;
 
     reg [15:0] img [0:W*H-1];
+    // 按 DUT 自己的延迟坐标写入，天然对齐（不要自己数计数器，会差 3 拍造成斜切）
     always @(posedge clk) if (de_out) img[u_dut.yp_d2 * W + u_dut.x_d2] <= rgb_out;
 
     integer contour_snap [0:31];
