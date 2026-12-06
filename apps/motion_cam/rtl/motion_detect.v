@@ -34,6 +34,8 @@ module motion_detect #(
 
     reg [7:0]  bg   [0:NC-1];
     reg        ct   [0:NC-1];        // 轮廓
+    reg [1:0]  ctag [0:NC-1];        // 写入时的帧号（老帧自动失效，不用逐帧清零）
+    reg [1:0]  frame_id = 2'd0;
     reg        mask_line [0:NC-1];   // 调试用（不可综合成 BRAM 也没关系，仿真用）
 
     //------------------------------------------------------------------
@@ -121,13 +123,15 @@ module motion_detect #(
 
     always @(posedge clk) begin
         if (ctr) begin
-            ct[ctr_y * WDS + ctr_x] <= 1'b1;
+            ct[ctr_y * WDS + ctr_x]   <= 1'b1;
+            ctag[ctr_y * WDS + ctr_x] <= frame_id;
             contour_pixels <= contour_pixels + 1'b1;
             motion_any     <= 1'b1;
         end
         if (frame_end) begin
             contour_pixels <= 20'd0;
             motion_any     <= 1'b0;
+            frame_id       <= frame_id + 2'd1;
         end
     end
 
@@ -135,11 +139,11 @@ module motion_detect #(
     // 3) 查询口（OSD 用）
     //------------------------------------------------------------------
     wire [31:0] qi = (qy[15:1]) * WDS + qx[15:1];
-    assign contour_q = ct[qi];
+    assign contour_q = ct[qi] && (ctag[qi] == frame_id);
 
     integer i;
     initial begin
-        for (i = 0; i < NC; i = i + 1) begin bg[i] = 0; ct[i] = 0; mask_line[i] = 0; end
+        for (i = 0; i < NC; i = i + 1) begin bg[i] = 0; ct[i] = 0; ctag[i] = 0; mask_line[i] = 0; end
         contour_pixels = 0;
         motion_any = 0;
     end

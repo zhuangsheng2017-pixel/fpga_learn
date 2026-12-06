@@ -52,6 +52,9 @@ module tb_motion_cam;
         $display("DBG2 rgb=%h r8=%0d g8=%0d b8=%0d sum=%0d y=%0d", rgb_in, u_dut.u_y.r8, u_dut.u_y.g8, u_dut.u_y.b8, u_dut.u_y.sum, u_dut.y_raw);
     always @(posedge clk) if (de_out && rgb_out == 16'h07E0) edges_seen = edges_seen + 1;
 
+    reg [15:0] img [0:W*H-1];
+    always @(posedge clk) if (de_out) img[u_dut.yp_d2 * W + u_dut.x_d2] <= rgb_out;
+
     integer contour_snap [0:31];
     integer edges_snap   [0:31];
     integer f;
@@ -115,20 +118,21 @@ module tb_motion_cam;
     task dump_ppm(input [8*64-1:0] name);
         integer xx, yy;
         begin
+            // 导出前先给一个帧同步，否则坐标计数器错位、叠加全乱
+            frame_start = 1'b1;
+            @(posedge clk); @(posedge clk);
+            frame_start = 1'b0;
+            repeat (8) @(posedge clk);
+
             fd = $fopen(name, "w");
             $fwrite(fd, "P6\n%0d %0d\n255\n", W, H);
+            // 画面已经在 run_frame 时存进 img[]，这里直接按行写出
             for (yy = 0; yy < H; yy = yy + 1) begin
                 for (xx = 0; xx < W; xx = xx + 1) begin
-                    @(negedge clk);
-                    de     = 1'b1;
-                    rgb_in = px(xx, yy);
-                    @(posedge clk);
-                    if (de_out) begin
-                        $fwrite(fd, "%c%c%c",
-                                {rgb_out[15:11], 3'b000},
-                                {rgb_out[10:5],  2'b00},
-                                {rgb_out[4:0],   3'b000});
-                    end
+                    $fwrite(fd, "%c%c%c",
+                            {img[yy*W+xx][15:11], 3'b000},
+                            {img[yy*W+xx][10:5],  2'b00},
+                            {img[yy*W+xx][4:0],   3'b000});
                 end
             end
             de = 1'b0;
