@@ -31,7 +31,8 @@ fpga_learn/
 │  ├─ pinout.md                      引脚表（ACX720-V3）
 │  ├─ file_list.md                   每个文件的来源路径与大小
 │  ├─ interview.md                   面试准备：简历条目 / 3 分钟讲述 / 高频题
-│  └─ board_bringup.md               上板调试剧本：10 个检查点 + ILA 探针 + 故障树
+│  ├─ board_bringup.md               上板调试剧本：10 个检查点 + ILA 探针 + 故障树
+│  └─ sta/                           时序约束与 STA 教程（10 章）
 ├─ hw/                           ← 主工程（可综合）
 │  ├─ rtl/                           15 个 .v（top / camera_init / DVP_Capture /
 │  │                                 ddr3_ctrl_2port / disp_driver / sim_dat_gen）

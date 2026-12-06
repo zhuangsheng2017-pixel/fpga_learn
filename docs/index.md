@@ -6,7 +6,7 @@
 | [pinout.md](pinout.md) | ACX720-V3 的时钟/复位/LED/摄像头/TFT 引脚表 | 上板接线、改约束 |
 | [file_list.md](file_list.md) | 每个文件的来源路径与大小（相对原工程） | 核对"这个文件是不是原样搬过来的" |
 | [interview.md](interview.md) | 简历条目、3 分钟讲述、高频题要点、上板排查顺序 | 准备面试 / 复盘项目 |
-| [board_bringup.md](board_bringup.md) | 上板第一天：10 个检查点、ILA 探针清单、故障树 | 板子到货后按顺序走一遍 |
+| [sta/](sta/README.md) | 时序约束与 STA 完整教程（10 章，含练习与 20 道面试题） | 系统学时序 | 上板第一天：10 个检查点、ILA 探针清单、故障树 | 板子到货后按顺序走一遍 |
 
 根目录 [README.md](../README.md) 是总览与导航；课程在 [../lessons/](../lessons/README.md)。
 
