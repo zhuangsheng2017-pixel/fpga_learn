@@ -36,6 +36,7 @@ module motion_detect #(
     reg        ct   [0:NC-1];        // 轮廓
     reg [1:0]  ctag [0:NC-1];        // 写入时的帧号（老帧自动失效，不用逐帧清零）
     reg [1:0]  frame_id = 2'd0;
+    integer    dbg_cnt = 0;
     reg        mask_line [0:NC-1];   // 调试用（不可综合成 BRAM 也没关系，仿真用）
 
     //------------------------------------------------------------------
@@ -123,6 +124,10 @@ module motion_detect #(
 
     always @(posedge clk) begin
         if (ctr) begin
+            if (ctr_y < HDS && dbg_cnt < 5) begin
+                $display("        [ctr] x=%0d y=%0d idx=%0d", ctr_x, ctr_y, ctr_y * WDS + ctr_x);
+                dbg_cnt <= dbg_cnt + 1;
+            end
             ct[ctr_y * WDS + ctr_x]   <= 1'b1;
             ctag[ctr_y * WDS + ctr_x] <= frame_id;
             contour_pixels <= contour_pixels + 1'b1;
@@ -141,7 +146,13 @@ module motion_detect #(
     wire [31:0] qi = (qy[15:1]) * WDS + qx[15:1];
     // 显示侧用"上一帧"的轮廓：本帧的轮廓要等形态学 4 级流水走完才写得进来，
     // 直接读当前帧会读到还没写的格子（这就是之前轮廓残缺、位置偏的根因）。
-    assign contour_q = ct[qi] && (ctag[qi] == (frame_id - 2'd1));
+    reg [3:0] dbg_q = 0;
+    always @(posedge clk) if (contour_q && dbg_q < 5 && qx < WIDTH) begin
+        $display("        [q] x=%0d y=%0d qi=%0d", qx, qy, qi);
+        dbg_q <= dbg_q + 1;
+    end
+    // 视频已延迟 8 行，写与读同属一帧：读"本帧"即可
+    assign contour_q = ct[qi] && (ctag[qi] == frame_id);
 
     integer i;
     initial begin

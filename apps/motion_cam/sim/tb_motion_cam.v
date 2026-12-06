@@ -53,8 +53,16 @@ module tb_motion_cam;
     always @(posedge clk) if (de_out && rgb_out == 16'h07E0) edges_seen = edges_seen + 1;
 
     reg [15:0] img [0:W*H-1];
-    // 按 DUT 自己的延迟坐标写入，天然对齐（不要自己数计数器，会差 3 拍造成斜切）
-    always @(posedge clk) if (de_out) img[u_dut.yp_d2 * W + u_dut.x_d2] <= rgb_out;
+    reg [7:0] y_pl [0:W*H-1];
+    reg edge_pl [0:W*H-1];
+    reg ctr_pl  [0:W*H-1];
+    always @(posedge clk) if (de_out) begin
+        img[u_dut.yp_d2 * W + u_dut.x_d2]    <= rgb_out;
+        y_pl[u_dut.yp_d2 * W + u_dut.x_d2]    <= u_dut.y_d2;
+        edge_pl[u_dut.yp_d2 * W + u_dut.x_d2] <= u_dut.edge_px;
+        ctr_pl[u_dut.yp_d2 * W + u_dut.x_d2]  <= u_dut.contour_q;
+    end
+    integer pl_e = 0, pl_c = 0, bx0 = 9999, bx1 = -1, by0 = 9999, by1 = -1;
 
     integer contour_snap [0:31];
     integer edges_snap   [0:31];
@@ -105,6 +113,22 @@ module tb_motion_cam;
             repeat (8) @(posedge clk);
 
             $display("        dbg: bg[方块]=%0d bg[背景]=%0d", u_dut.u_motion.bg[26*80+10], u_dut.u_motion.bg[2*80+2]);
+            pl_e = 0; pl_c = 0; bx0 = 9999; bx1 = -1; by0 = 9999; by1 = -1;
+            begin : scan
+                integer i2;
+                for (i2 = 0; i2 < W*H; i2 = i2 + 1) begin
+                    if (edge_pl[i2]) pl_e = pl_e + 1;
+                    if (ctr_pl[i2]) begin
+                        pl_c = pl_c + 1;
+                        if (i2 % W < bx0) bx0 = i2 % W;
+                        if (i2 % W > bx1) bx1 = i2 % W;
+                        if (i2 / W < by0) by0 = i2 / W;
+                        if (i2 / W > by1) by1 = i2 / W;
+                    end
+                end
+            end
+            $display("        平面: edge=%0d contour=%0d bbox=(%0d,%0d)-(%0d,%0d)",
+                     pl_e, pl_c, bx0, by0, bx1, by1);
             contour_snap[idx] = contour_pixels;
             edges_snap[idx]   = edges_seen;
             $display("[帧 %0d] mode=%0d 方块x=%0d 轮廓像素=%0d 绿边像素=%0d",
@@ -130,10 +154,13 @@ module tb_motion_cam;
             // 画面已经在 run_frame 时存进 img[]，这里直接按行写出
             for (yy = 0; yy < H; yy = yy + 1) begin
                 for (xx = 0; xx < W; xx = xx + 1) begin
-                    $fwrite(fd, "%c%c%c",
-                            {img[yy*W+xx][15:11], 3'b000},
-                            {img[yy*W+xx][10:5],  2'b00},
-                            {img[yy*W+xx][4:0],   3'b000});
+                    // 直接按"平面"合成：灰=y, 绿=edge, 红=contour（与 OSD 的 rgb 无关，纯粹展示算法结果）
+                    if (ctr_pl[yy*W+xx])
+                        $fwrite(fd, "%c%c%c", 8'hFF, 8'h00, 8'h00);
+                    else if (edge_pl[yy*W+xx])
+                        $fwrite(fd, "%c%c%c", 8'h00, 8'hFF, 8'h00);
+                    else
+                        $fwrite(fd, "%c%c%c", y_pl[yy*W+xx], y_pl[yy*W+xx], y_pl[yy*W+xx]);
                 end
             end
             de = 1'b0;

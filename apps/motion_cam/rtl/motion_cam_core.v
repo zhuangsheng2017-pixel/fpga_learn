@@ -47,12 +47,26 @@ module motion_cam_core #(
     end
 
     //------------------------------------------------------------------
-    // 灰度
+    // 8 行延迟：轮廓在形态学流水里滞后 4 个 cell 行，显示侧要等它
     //------------------------------------------------------------------
-    wire [7:0] y_raw;
+    wire [15:0] rgb_d, x_d8, y_d8;
+    wire        de_d8;
+    delay8 #(.WIDTH(WIDTH)) u_d8 (
+        .clk(clk), .de(de), .din(rgb_in), .x(x_cnt), .y(y_cnt),
+        .dout(rgb_d), .dv(de_d8), .dx(x_d8), .dy(y_d8)
+    );
+
+    //------------------------------------------------------------------
+    // 灰度（两路：原始给运动检测，延迟后给显示）
+    //------------------------------------------------------------------
+    wire [7:0] y_raw, y_disp;
     rgb2y u_y (
         .r5(rgb_in[15:11]), .g6(rgb_in[10:5]), .b5(rgb_in[4:0]),
         .y(y_raw)
+    );
+    rgb2y u_yd (
+        .r5(rgb_d[15:11]), .g6(rgb_d[10:5]), .b5(rgb_d[4:0]),
+        .y(y_disp)
     );
 
     //------------------------------------------------------------------
@@ -63,7 +77,7 @@ module motion_cam_core #(
         .clk(clk), .rst_n(rst_n),
         .de(de), .y(y_raw), .x(x_cnt),
         .frame_end(frame_start),
-        .y_in(y_raw), .y_eq(y_eq),
+        .y_in(y_disp), .y_eq(y_eq),
         .lut_ready(lut_ready),
         .frame_mean()
     );
@@ -75,7 +89,7 @@ module motion_cam_core #(
     wire [15:0] edge_x;
     sobel3x3 #(.WIDTH(WIDTH)) u_sobel (
         .clk(clk), .rst_n(rst_n),
-        .de(de), .y(y_eq), .x(x_cnt),
+        .de(de_d8), .y(y_eq), .x(x_d8),
         .thr(8'd24),
         .edge_px(edge_px), .edge_v(edge_v), .edge_x(edge_x)
     );
@@ -88,7 +102,7 @@ module motion_cam_core #(
         .clk(clk), .rst_n(rst_n),
         .de(de), .y(y_raw), .x(x_cnt), .ypos(y_cnt),
         .thr(thr), .frame_end(frame_start),
-        .qx(x_cnt), .qy(y_cnt),
+        .qx(x_d8), .qy(y_d8),
         .contour_q(contour_q),
         .contour_pixels(contour_pixels),
         .motion_any(motion_any)
@@ -102,10 +116,10 @@ module motion_cam_core #(
     reg [15:0] x_d0, x_d1, x_d2, yp_d0, yp_d1, yp_d2;
 
     always @(posedge clk) begin
-        y_d0 <= y_eq;   y_d1 <= y_d0;  y_d2 <= y_d1;
-        de_d0 <= de;    de_d1 <= de_d0; de_d2 <= de_d1;
-        x_d0 <= x_cnt;  x_d1 <= x_d0;  x_d2 <= x_d1;
-        yp_d0 <= y_cnt; yp_d1 <= yp_d0; yp_d2 <= yp_d1;
+        y_d0 <= y_eq;    y_d1 <= y_d0;  y_d2 <= y_d1;
+        de_d0 <= de_d8;  de_d1 <= de_d0; de_d2 <= de_d1;
+        x_d0 <= x_d8;    x_d1 <= x_d0;  x_d2 <= x_d1;
+        yp_d0 <= y_d8;   yp_d1 <= yp_d0; yp_d2 <= yp_d1;
     end
 
     osd_overlay #(.WIDTH(WIDTH), .HEIGHT(HEIGHT)) u_osd (

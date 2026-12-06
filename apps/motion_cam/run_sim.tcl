@@ -11,7 +11,7 @@ add_files -norecurse -fileset sources_1 [list \
     [file join $here rtl sobel3x3.v] \
     [file join $here rtl bin_op3.v] \
     [file join $here rtl motion_detect.v] \
-    [file join $here rtl osd_overlay.v] \
+    [file join $here rtl osd_overlay.v] [file join $here rtl delay8.v] \
     [file join $here rtl motion_cam_core.v]]
 add_files -norecurse -fileset sim_1 [list [file join $here sim tb_motion_cam.v]]
 
