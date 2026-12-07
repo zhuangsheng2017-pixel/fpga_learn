@@ -31,3 +31,14 @@
 - 拿到一个工程，**20 分钟内**写出一份完整的 XDC；
 - 看到 `WNS = -0.3`，能在**报告里指出**是哪条路径、哪一级逻辑、该改代码还是改约束；
 - 知道什么时候 **不该** 写 `false_path`。
+## 离线版（PDF）
+
+同一份内容已导出为 **[sta-tutorial.pdf](sta-tutorial.pdf)**（24 页，含封面/目录/页码，字体已嵌入）。
+
+重新生成（改了 md 之后）：
+
+```powershell
+python scripts\ci\md2pdf.py docs/sta
+```
+
+脚本不依赖浏览器或 LaTeX：用 reportlab + 系统字体（雅黑正文、新宋体代码）直接排版。
