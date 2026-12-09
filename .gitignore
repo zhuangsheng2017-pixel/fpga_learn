@@ -47,3 +47,6 @@ apps/*/gui/**/*.srcs/
 apps/*/gui/**/*.gen/
 apps/*/gui/**/*.ip_user_files/
 vivado_prj/
+
+# 文档只保留 markdown，不提交 PDF
+*.pdf
