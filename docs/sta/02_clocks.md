@@ -148,10 +148,31 @@ set_clock_latency 2.0 [get_clocks virt_tft]
 ```tcl
 create_clock -period 20.000 -name pclk [get_ports camera_pclk]
 create_clock -period 30.000 -name virt_tft
-set_clock_groups -asynchronous -group [get_clocks pclk] -group [get_clocks clk_out1_pll] ...
+set_clock_groups -asynchronous \
+    -group [get_clocks pclk] \
+    -group [get_clocks clk50m] \
+    -group [get_clocks clk_out1_pll] ...
 ```
 
-报告里能看到 26 个时钟——21 个是 MIG 内部的（400/800 MHz），**不需要你管**，只需要认识你自己的 5 个物理时钟（`clk50m`、`clk_out1/2/4_pll`、`pclk`）；`virt_tft` 是虚拟时钟，不计入这 26 个。
+报告（`lessons/07_top_integrate/timing.rpt` 的 Clock Summary）一共列出 **26 个时钟**：
+
+| 归谁 | 数量 | 说明 |
+| --- | ---: | --- |
+| MIG 内部派生 | **20** | `mem_refclk` 400 MHz、`freq_refclk` 800 MHz、`iserdes/oserdes` 系列 |
+| 我们自己约束的 | **6** | 见下表 |
+
+| 时钟 | 周期 | 频率 | 顶层信号 | 用途 |
+| --- | ---: | ---: | --- | --- |
+| `clk50m` | 20.000 ns | 50 MHz | 输入端口 | 板载晶振 |
+| `clk_out1_pll` | 20.000 ns | 50 MHz | `loc_clk50m` | 初始化逻辑 / I2C |
+| `clk_out2_pll` | 5.000 ns | 200 MHz | `loc_clk200m` | MIG 输入 |
+| `clk_out3_pll` | 42.000 ns | 23.81 MHz | `loc_clk24m` | 摄像头 XCLK（只输出，不被采样） |
+| `clk_out4_pll` | 30.000 ns | 33.33 MHz | `loc_clk33m` | TFT 像素时钟 |
+| `pclk` | 20.000 ns | 50 MHz（假设） | `camera_pclk` | DVP 输入 |
+
+> 所以常说"**要认识 5 个**"，指的是参与数据通路的那 5 个；`clk_out3` 只做 XCLK 输出。
+> `virt_tft` 是虚拟时钟，**不计入**这 26 个。
+> 第 7 路 `clk_out5`（9 MHz，4.3 寸屏备选）因为顶层没用（取的是 33 MHz 那路），综合时被优化掉了，报告里看不到。
 
 ## 练习
 

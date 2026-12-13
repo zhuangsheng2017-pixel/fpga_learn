@@ -71,6 +71,7 @@ Clock Path Skew: 4.912 ns
 模板：
 
 > 这个工程有 26 个时钟，我只约束了 5 个（clk50m / clk_out1 / clk_out2 / clk_out4 / pclk），
+> 另有一个 clk_out3 只做摄像头 XCLK 输出、不被逻辑采样，
 > 其余是 MIG 内部的 400/800 MHz。最差 WNS 0.982 ns 出现在 MIG 内部的 sync_pulse→mem_refclk，
 > 不是我的逻辑；我自己写的三个域余量是 15.6 / 14.4 / 25.8 ns。
 > 补约束前有 112 个寄存器没有时钟，报告却显示 0 违例——所以我现在先看 check_timing。
