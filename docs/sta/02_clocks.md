@@ -74,21 +74,118 @@ create_generated_clock -name tft_clk -source [get_pins pll/inst/mmcm_adv_inst/CL
 
 关键参数：`-divide_by`、`-multiply_by`、`-edges {1 3 5}`（非 50% 占空比）、`-invert`。
 
-## 2.4 虚拟时钟 `create_clock`（不绑定端口）
+## 2.4 虚拟时钟：不绑定端口的 `create_clock`
 
-用于"外部器件有时钟，而 FPGA 内部没有对应时钟"的场景：
+### 2.4.1 它是什么
+
+**虚拟时钟（virtual clock）** 是一个"没有物理来源"的时钟对象：
 
 ```tcl
-create_clock -period 30.000 -name virt_tft        ;# 没有 [get_ports]
+create_clock -period 30.000 -name virt_tft     ;# 注意：没有 [get_ports]
 ```
 
-典型用途：
+它不驱动任何寄存器、不出现在 `Intra Clock Table`，唯一作用是**给 IO 路径当参考**——
+告诉工具"外部那个器件是按这个周期采样的"。
 
-- 源同步**输出**（TFT/ADC/DAC 的转发时钟）；
-- 纯 IO 接口（只有输入输出，内部无时钟域）；
-- 板外芯片的参考时钟。
+### 2.4.2 什么时候用
 
-> 本仓库 `hw/constrs/timing.xdc` 里 `virt_tft` 就是给 TFT 输出做参考的。
+判断标准只有一句：**被参考的时钟，在 FPGA 里有没有对应的物理时钟？**
+
+| 场景 | FPGA 里有这个时钟吗 | 用什么 |
+| --- | --- | --- |
+| 源同步**输入**（摄像头送 pclk + 数据） | 有（pclk 进 FPGA） | **物理时钟** `create_clock [get_ports pclk]` |
+| 源同步**输出**（FPGA 送时钟 + 数据给屏/ADC） | 没有（时钟是送出去的） | **虚拟时钟** |
+| 系统同步接口（板上共同时钟，但 FPGA 内部没用它打拍） | 没有 | **虚拟时钟** |
+| 纯 IO 直通（输入→组合→输出，内部无时钟域） | 没有 | **虚拟时钟** |
+| 外部器件自己有时钟、FPGA 只发数据 | 没有 | **虚拟时钟** |
+
+反过来，只要那个时钟**进了 FPGA 并且被寄存器使用**，就必须用物理时钟（`get_ports`），
+用虚拟时钟建模会丢掉真实的时钟树延迟。
+
+### 2.4.3 怎么写（四步）
+
+```tcl
+# ① 建虚拟时钟：只给周期和名字
+create_clock -period 30.000 -name virt_tft
+
+# ②（可选）描述外部时钟的延迟与抖动
+set_clock_latency    -source 1.500 [get_clocks virt_tft]   ;# 外部时钟到达 FPGA 前的走线/缓冲
+set_clock_uncertainty 0.150        [get_clocks virt_tft]   ;# 抖动 + 板级偏斜
+
+# ③ 用 -clock 把 IO 延时挂到它上面
+set_output_delay -clock virt_tft -max 5.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs TFT_de}]
+set_output_delay -clock virt_tft -min 1.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs TFT_de}]
+
+# ④ 输入侧同理
+# set_input_delay -clock virt_rx -max 2.000 [get_ports {adc_data[*]}]
+```
+
+要点：
+
+- `-source` 的 latency 只对虚拟时钟有意义（物理时钟的延迟由工具算）；
+- `set_output_delay` 的 `-max/-min` 是**外部器件的要求**（Tsu / −Th + 走线）；
+- **不要**把虚拟时钟加进 `set_clock_groups -asynchronous`：一旦声明异步，
+  用它约束的那批 IO 路径会**直接不分析**，等于白写。
+
+### 2.4.4 例子一：TFT 输出（本仓库）
+
+```tcl
+# hw/constrs/timing.xdc
+create_clock -period 30.000 -name virt_tft                  ;# 33.33 MHz 转发时钟
+set_output_delay -clock virt_tft -max 5.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs TFT_de}]
+set_output_delay -clock virt_tft -min 1.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs TFT_de}]
+```
+
+含义：屏在 `TFT_clk` 上升沿采样，数据必须在沿前 5 ns 稳定、沿后 1 ns 仍保持。
+`-max 5.0` 来自"屏的 Tsu + 板级走线"，`-min 1.0` 来自"−Th + 走线"。
+
+### 2.4.5 例子二：同一接口的"严格写法"（对比）
+
+```tcl
+# 用生成时钟：把输出脚上的时钟定义成 clk_out4 的 1:1 转发
+create_generated_clock -name tft_clk_fwd \
+    -source [get_pins pll/inst/mmcm_adv_inst/CLKOUT3] \
+    -divide_by 1 [get_ports TFT_clk]
+
+set_output_delay -clock tft_clk_fwd -max 5.000 [get_ports {TFT_rgb[*]}]
+```
+
+| | 虚拟时钟 | 生成时钟 |
+| --- | --- | --- |
+| 精度 | 一般（不跟踪内部时钟树） | 高（含内部时钟树延迟） |
+| 稳定性 | IP 改了也不失效 | 依赖内部引脚路径，IP 改动要跟着改 |
+| 适用 | 慢速并口（TFT、LED 排线） | 高速源同步（DDR、千兆接口） |
+
+### 2.4.6 例子三：系统同步输入（外部芯片送数据，FPGA 只收）
+
+```tcl
+# 板上有一颗 25 MHz 振荡器同时给 FPGA 和 ADC；FPGA 内部并没有用这 25 MHz
+create_clock -period 40.000 -name virt_adc
+set_input_delay -clock virt_adc -max 6.000 [get_ports {adc_data[*]}]
+set_input_delay -clock virt_adc -min 2.000 [get_ports {adc_data[*]}]
+```
+
+这里数据由外部 25 MHz 打拍、进 FPGA 后被**内部另一个时钟**采样——
+所以是"跨时钟域 + IO 延时"，除了 `set_input_delay`，还要用同步器处理 CDC。
+
+### 2.4.7 常见错误
+
+| 错误 | 后果 |
+| --- | --- |
+| 虚拟时钟拿去约束内部寄存器路径 | 不可能——它没有端口，寄存器不会"在"这个时钟域里 |
+| 周期写错（和实际转发时钟不一致） | 时序报告全错，可能"过了"但上板出问题 |
+| `set_input_delay` 忘了写 `-clock` | 默认挂到某个时钟上，结果不可控 |
+| 虚拟时钟与已有物理时钟同名 | 覆盖，报 `[Constraints 18-1055]` |
+| 把虚拟时钟加进 `-asynchronous` 组 | 用它约束的 IO 路径不再被分析 |
+| 用虚拟时钟却不写 `set_*_delay` | 只是建了个没人用的时钟对象 |
+
+### 2.4.8 怎么确认写对了
+
+```tcl
+report_clocks                 ;# 虚拟时钟也在列表里，但没有 source pin
+report_timing -path_group virt_tft   ;# 能看到挂在这个时钟下的 IO 路径
+check_timing                  ;# no_input_delay / no_output_delay 应为 0
+```
 
 ## 2.5 时钟关系：`set_clock_groups`
 
