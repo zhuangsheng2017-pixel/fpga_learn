@@ -68,7 +68,7 @@ fpga_learn/
 | `hw/rtl hw/sim hw/constrs hw/ip` | 主工程的源与 IP 本体（IP 只留 `.xci/.xml/.dcp/user_design` 等"源"） |
 | `lessons/01…07` | 每课的精讲 README、RTL/TB、脚本；`.bit` 与时序报告也保留 |
 | `docs/` | 架构、引脚、文件清单 |
-| 不提交 | `prj/`、`.Xil/`、`*.log`、`*.jou`、`*.wdb`、`*.bit`（主工程构建产物）、`ip/*/hdl|sim|simulation|synth|_tmp` |
+| 不提交 | `prj/`、`.Xil/`、`*.log`、`*.jou`、`*.wdb`、`*.bit`（主工程构建产物）、`ip/*/hdl\|sim\|simulation\|synth\|_tmp` |
 
 生成物都能用 `generate_target` / `synth_ip` / `run.tcl` 重建，仓库约 33 MB。
 

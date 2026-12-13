@@ -1,16 +1,8 @@
 # 第 1 章 · 基础概念
 
-> 本章目标：**能从一份 `timing.rpt` 里手算出 slack**。
-> 所有数字都来自 `lessons/01_led_flow/timing.rpt`，可对照原文。
-
----
-
 ## 1.1 触发器为什么需要"建立"和"保持"
 
-本节用到两个符号：
-
-- `Tsu`：**建立时间**，数据要在时钟沿**之前**稳定的时长（7 系列典型 0.02~0.5 ns）；
-- `Th`：**保持时间**，数据要在时钟沿**之后**继续稳定的时长（典型 0.01~0.3 ns）。
+触发器在时钟沿采样时，数据必须在沿的**前后各稳定一段时间**：
 
 ```
         ┌── Tsu ──┬── Th ──┐
@@ -20,194 +12,150 @@
               时钟沿在这里
 ```
 
-- 违反 `Tsu` → **setup 违例**：数据来晚了（路径太慢 / 时钟太快）；
-- 违反 `Th` → **hold 违例**：新数据来早了（路径太快 / 偏斜不利）。
+- **Tsu（建立时间）**：沿之前数据必须稳定的时长；
+- **Th（保持时间）**：沿之后数据还要保持的时长；
+- 违反 Tsu → **setup 违例**（数据来得太晚 / 时钟太快，数据没赶上）；
+- 违反 Th → **hold 违例**（数据路径太快，新数据来得太早，冲掉了旧数据）。
 
-**关键区别**：setup 与时钟周期有关（降频可救）；**hold 与周期无关**（降频救不了）。
+> 两者都源于"触发器内部锁存结构需要时间"。Tsu/Th 的**数值**由器件和单元库决定，与 RTL 写法无关；但一条路径**是否违反** Tsu/Th，取决于 RTL 综合出的组合逻辑延迟、布线延迟和时钟偏斜——**"需求"与 RTL 无关，"是否满足"与 RTL 强相关**。
 
----
+## 1.2 一条路径的时间账
 
-## 1.2 一条路径的完整时间账
-
-本节用到（后面公式里第一次出现的符号都在括号里解释，不再单独列表）：
-
-```
-                 SCD                Tco    Tcomb+Troute
-T_launch ──► [时钟网络] ──► [FF1/C] ──► [Q] ──► [组合+布线] ──► [FF2/D]
-                                                                  ▲
-                 DCD                     Tsu                       │
-T_capture ──► [时钟网络] ──► [FF2/C] ◄────┴───────────────────────┘
-```
-
-| 符号 | 在图上是什么 |
-| --- | --- |
-| `T_launch` | 发射沿：数据从源触发器出发的那个时钟沿 |
-| `T_capture` | 捕获沿：数据被目的触发器采样的那个时钟沿（同域时 `T_capture − T_launch = T`） |
-| `SCD` | 源时钟延迟：时钟源到**发射**触发器 C 脚的延迟 |
-| `DCD` | 目的时钟延迟：时钟源到**捕获**触发器 C 脚的延迟 |
-| `Tco` | 时钟到输出：触发器从时钟沿到 Q 端稳定的时间 |
-| `Tcomb + Troute` | 组合逻辑延迟 + 布线延迟 |
-
-### setup：数据要"赶在沿之前"
+起点是**发送触发器**（launch FF），终点是**接收触发器**（capture FF），中间是组合逻辑 + 布线。
 
 ```
-arrival  （到达时间）= T_launch  + SCD + Tco + Tcomb + Troute
-required （要求时间）= T_capture + DCD − Tsu − Tu + CPR
-slack    （余量）    = required − arrival
+launch edge ──► [FF1] ──Tco──► [组合逻辑 Tdata] ──► [FF2] ◄── capture edge
+                                                            ▲
+                                                    要求 Tsu 之前到达
 ```
 
-再引入两个量：
+**符号注释**：
 
-- `Tu`：**时钟不确定度**（抖动 + 相位误差，典型 0.03~0.3 ns）；
-- `CPR`：**公共路径悲观度去除**（发射/捕获时钟在分叉前走同一段路，这段被算了两遍悲观，这里**加回**）。
+| 符号             | 含义                                                            |
+| ---------------- | --------------------------------------------------------------- |
+| `launch edge`  | 发送时钟沿：FF1 在此沿打出数据（第 0 拍）                       |
+| `FF1`          | 发送触发器（launch FF）：数据起点                               |
+| `Tco`          | clock-to-Q：FF1 从时钟沿到 Q 端输出稳定的延迟                   |
+| `Tdata`        | 数据路径延迟：组合逻辑 + 布线，从 FF1 的 Q 到 FF2 的 D          |
+| `FF2`          | 接收触发器（capture FF）：数据终点                              |
+| `capture edge` | 捕获时钟沿：FF2 在此沿采样（同域时比 launch edge 晚一个周期 T） |
+| `Tsu`          | 建立时间：FF2 要求数据在 capture edge 之前稳定的时间            |
 
-把 `Tskew = DCD − SCD + CPR` 代入，得到常见形式：
+公式里其余符号：
 
-```
-slack = T + Tskew − Tu − Tsu − Tdata        （Tdata = Tco + Tcomb + Troute，Vivado 口径）
-```
+| 符号                                       | 含义                                                                          |
+| ------------------------------------------ | ----------------------------------------------------------------------------- |
+| `T_launch`                               | launch edge 在时钟源处的时刻（不含到 FF1 的路径延迟）                         |
+| `T_capture`                              | capture edge 在时钟源处的时刻（不含到 FF2 的路径延迟）                        |
+| `T = T_capture − T_launch`              | 同域时就是一个时钟周期                                                        |
+| `T_launch_path`                          | 时钟从时钟源到 FF1 的延迟（时钟树插入延迟/clock latency，对应 Vivado 的 SCD） |
+| `T_capture_path`                         | 时钟从时钟源到 FF2 的延迟（对应 Vivado 的 DCD）                               |
+| `skew = T_capture_path − T_launch_path` | 时钟偏斜，**可正可负**：capture 晚到为正，早到为负                      |
+| `uncertainty`                            | 时钟抖动 + 余量                                                               |
+| `arrival`                                | 数据到达时间 =`T_launch + T_launch_path + Tco + Tdata`                      |
+| `required`                               | 要求时间 =`T_capture + T_capture_path − Tsu − uncertainty`                |
 
-### hold：数据要"待到沿之后"
+> `T_launch` / `T_capture` 是**时刻**，`T_launch_path` / `T_capture_path` 是**延迟**。时钟沿真正到达 FF1/FF2 的时刻分别是 `T_launch + T_launch_path` 和 `T_capture + T_capture_path`。
 
-```
-arrival   = T_launch  + SCD + Tco + Tcomb + Troute
-required  = T_capture + DCD + Th − Tu + CPR
-slack     = arrival − required
-          = Tco + Tcomb + Troute − Th − Tskew − Tu    （没有 T）
-```
+> 这里的"时钟源"指 `create_clock` 定义的位置（输入端口、MMCM 输出等）。`T_launch_path` 包含从该点到 FF1 时钟脚之间的 IBUF/BUFG/时钟树/布线延迟；它不是数据路径延迟，也不等于 `Tco`。
 
-> **方向记忆**：捕获时钟**晚到**（`DCD` 大）→ setup 更松、hold 更紧。
-> 所以 setup 里是 `+Tskew`，hold 里是 `−Tskew`。
+**一句话理解**：数据从 FF1 出发，经过 `Tco + Tdata`，必须在 FF2 的 capture edge 前 `Tsu` 到达；晚到就是 setup 违例。
 
----
-
-## 1.3 实测：把第 1 课的报告拆开算
-
-报告摘要（原文），字段含义就在旁边：
-
-```
-Slack (MET) : 16.907ns        ← 余量，正数=通过
-Source:      cnt_reg[23]/C    ← 起点：发射触发器的时钟脚
-Destination: cnt_reg[19]/D    ← 终点：捕获触发器的数据脚
-Requirement: 20.000ns         ← 时钟周期（同一时钟域）
-Data Path Delay: 3.049ns      ← Tco + 组合 + 布线（logic 0.800 + route 2.249）
-Logic Levels: 3 (LUT2=1, LUT6=2)   ← 组合逻辑级数，3 级
-Clock Path Skew: -0.041ns     ← Tskew = DCD − SCD + CPR
-  Destination Clock Delay (DCD): 4.425ns
-  Source Clock Delay      (SCD): 4.691ns
-  Clock Pessimism Removal (CPR): 0.225ns
-Clock Uncertainty: 0.035ns    ← Tu
-```
-
-路径表末尾给出两个锚点，**slack 就是两者之差**：
+### setup
 
 ```
-required time  24.647
-arrival  time   7.740
-slack          16.907   ← 24.647 − 7.740
+到达时间   arrival  = T_launch + T_launch_path + Tco + Tdata
+要求时间   required = T_capture + T_capture_path − Tsu − uncertainty
+slack_setup = required − arrival
+            = (T_capture − T_launch) + (T_capture_path − T_launch_path) − Tco − Tdata − Tsu − uncertainty
+            = T + skew − Tco − Tdata − Tsu − uncertainty
 ```
 
-**验证 1：arrival 怎么拼出来**
+**什么是"要求时间"**：它是 FF2 允许数据到达的**最晚时刻**（deadline）。capture 沿在 `T_capture + T_capture_path` 到达 FF2，数据还要提前 `Tsu` 稳定、并留出 `uncertainty` 余量，所以 `required = T_capture + T_capture_path − Tsu − uncertainty`。`slack = required − arrival` 就是"离截止时间还有多少余量"。
+
+其中 `T = T_capture − T_launch`（同域就是时钟周期），`skew = T_capture_path − T_launch_path`。
+
+> **skew 可正可负**：capture 时钟比 launch 晚到 → `skew > 0`；早到 → `skew < 0`。
+> 公式里的 `+skew` 是代数相加，skew 本身可正可负；skew 为负时这一项就是减。
+> 正 skew 帮 setup、伤 hold；负 skew 相反。代入 setup / hold 公式即可看出方向。
+
+### hold
 
 ```
-SCD 4.691 + Tco 0.348 + 逻辑 0.452 + 布线 2.249 = 7.740
-                └────── 0.348+0.452+2.249 = 3.049 = Data Path Delay ──────┘
+arrival    = T_launch + T_launch_path + Tco + Tdata
+required   = T_capture + T_capture_path + Th + uncertainty   ;# hold 检查同一个沿
+slack_hold = arrival − required
+           = Tco + Tdata − Th − skew − uncertainty          ;# T_launch = T_capture
 ```
 
-**验证 2：required 怎么拼出来**
+hold 的 `required` 是"**最早**允许数据变化的时刻"，所以 `slack_hold = arrival − required`（与 setup 的减法方向相反）。
+
+> hold 分析用的是**最快数据路径**（min）和**最慢捕获时钟**（max），setup 分析相反；公式里为了简洁没有区分 min/max。
+
+注意 **hold 与周期 T 无关**——所以"降频"救不了 hold 违例。
+
+## 1.3 一个手算例子（本仓库第 1 课）
+
+第 1 课的 LED 流水灯，WNS = 16.907 ns，报告里的路径：
 
 ```
-20.000（捕获沿）+ 4.425（DCD）+ 0.225（CPR）− 0.035（Tu）+ 0.032（FDCE 的 Setup 弧）= 24.647
+周期 T            = 20.000 ns
+Data Path Delay   = 3.049 ns
+Clock Uncertainty = 0.035 ns
+Clock Path Skew   = -0.041 ns
 ```
 
-**验证 3：skew 与报告一致**
+代入（这里忽略 Tsu，只做量级估算；`− 0.041` 就是 `+skew`，因为 `skew = −0.041`）：
 
 ```
-DCD − SCD + CPR = 4.425 − 4.691 + 0.225 = −0.041
+slack ≈ 20.000 − 3.049 − 0.035 + (−0.041) ≈ 16.875
 ```
 
-> **手算建议**：用 `slack = required − arrival` 最稳。报告里各项的符号（尤其 Setup 弧的正负）
-> 容易算反；练公式时只做**量级**校验，差 0.03~0.05 ns 属于正常（CPR/取整）。
+报告写 16.907，差 0.03 ns 来自取整/报告口径差异；手算还忽略了 Tsu（若计入，手算值会更小）——**手算能对上量级就够了**，工程上直接看报告的 `Requirement` 和 `Arrival`。
 
----
+## 1.4 OCV 与 CPPR
 
-## 1.4 容易算错的地方：`Tdata` 含不含 `Tco`
+- **OCV（On-Chip Variation）**：同一工艺角下，芯片内部不同位置/晶体管之间的延迟差异，工具按"最悲观"组合算（setup 时发射慢、捕获快；hold 时相反）；
+- **CPPR（Common Path Pessimism Removal）**：发射和捕获时钟在分叉前走的是同一段路径，这段的悲观被**加回**一点。
+- 报告里会有 `Clock Pessimism Removal (CPR) = 0.449ns` 这样的行，**CPR 本身是正值**（= 公共路径 max delay − min delay），在 `Clock Path Skew = DCD − SCD + CPR` 里被加回去；如果你看到负值，那是 `Clock Path Skew` 这一行，不是 CPR。
 
-| 口径 | 构成 | 本报告数值 |
-| --- | --- | ---: |
-| Vivado 的 `Data Path Delay` | **Tco + 组合 + 布线** | 3.049 |
-| 教科书里的 `Tdata` | 组合 + 布线（不含 Tco） | 2.701 |
+> 注意：1.2 公式里的 `skew` 是 `T_capture_path − T_launch_path`（不含 CPR）；报告里的 `Clock Path Skew` 已经包含 CPR。手算时如果直接用报告值，就不要再重复加 CPR。
 
-差 0.348 ns 就是 `Tco`。**看报告用 Vivado 口径，推公式用教科书口径**，别混。
+## 1.5 四个数字的含义
 
----
+| 指标          | 全称                 | 含义                                   | 何时看                   |
+| ------------- | -------------------- | -------------------------------------- | ------------------------ |
+| **WNS** | Worst Negative Slack | 最差 setup slack                       | 第一眼                   |
+| **TNS** | Total Negative Slack | 所有 setup 违例路径的 slack 之和（负） | 看违例是否集中           |
+| **WHS** | Worst Hold Slack     | 最差 hold slack                        | 第二眼                   |
+| **THS** | Total Hold Slack     | 所有 hold 违例路径的 slack 之和（负）  | 少量违例通常是工具没修完 |
 
-## 1.5 四个数字怎么用
+> WNS 字面是“最差负 slack”，但 Vivado 报告里该列显示的是该域的最差 slack，**无违例时可能是正数**；只有为负才表示 setup 违例。
 
-- `WNS`：**最差 setup 余量**（全设计最小的 setup slack）——第一眼看它；
-- `WHS`：**最差 hold 余量**——第二眼看它（关系上板稳定性）；
-- `TNS`：所有 setup 违例 slack 的**总和**——看违例是"一条深"还是"一片浅"；
-- `THS`：hold 违例总和。
+补充：
 
-补充两个：
+- `Failing Endpoints`：违例的端点数。**setup 的 Failing Endpoints 为 0 当且仅当 WNS ≥ 0**（WNS 取最差）；不要把它和 hold / pulse width 的失败端点数混在一起；
+- `WPWS`：**Worst Pulse Width Slack**，最差脉冲宽度裕量；时钟高/低电平太窄时违规。
 
-- `Failing Endpoints`：违例端点数（WNS 为负时必 > 0）；
-- `WPWS`：脉冲宽度（时钟高/低电平太窄），由 MMCM 配置或分频产生。
+## 1.6 速查：slack 为负时先看什么
 
----
-
-## 1.6 从 slack 反推最高频率（Fmax）
-
-```
-Fmax ≈ 1 / (T − slack)
-```
-
-本路径：`T = 20 ns`、`slack = 16.907 ns` → 路径延迟 ≈ 3.093 ns → **Fmax ≈ 323 MHz**。
-
-反过来：若实测 Fmax 250 MHz（4 ns），而需求只有 50 MHz，说明**这条路径根本不紧**，
-真正的瓶颈在别处（例如 MIG 内部 400/800 MHz 的路径）。
-
-> 面试问"你的设计能跑多快"：只报 WNS 不够，要说"关键路径 X ns，对应 Fmax 约 Y MHz"。
-
----
-
-## 1.7 违例分类与修法对照
-
-| 类型 | 现象 | 修法 |
-| --- | --- | --- |
-| setup 违例 | `Logic Levels` 大（组合深） | 插流水线、拆逻辑、重定时 |
-| setup 违例 | route 占比 > 70%（布线长） | 改结构（复制寄存器、降扇出）、布局约束 |
-| hold 违例 | 路径很短、直连 | 插延时单元、调时钟偏斜 |
-| 伪 setup 违例 | 只在异步域之间出现 | `set_clock_groups -asynchronous` |
-| 伪 setup 违例 | 慢速信号（LED/I2C） | `set_false_path`（必须写明理由） |
-
----
-
-## 1.8 五个常见误解
-
-| 误解 | 事实 |
-| --- | --- |
-| "降频能修所有违例" | 只能修 setup，hold 与周期无关 |
-| "WNS 正就没问题" | 未约束的路径不统计（第 7 课：112 个寄存器没时钟，WNS 照样正） |
-| "slack 就是最高频率" | slack 是**周期余量**，Fmax = 1/(T − slack) |
-| "Tdata 越大越糟" | 要跟 T 比：3 ns 路径配 20 ns 周期很宽松 |
-| "CPR 是误差" | 它是**修正项**：把重复计算的悲观扣回来（所以显示为正） |
-
----
+| 现象                                  | 可能原因                         | 下一步                                                                       |
+| ------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------- |
+| `Logic Levels` > 10（相对目标频率） | 组合逻辑太深                     | 插流水线、拆分逻辑                                                           |
+| `Data Path Delay` 里 route 占 > 70% | 布局远/扇出大/拥塞               | 改代码结构、加`MAX_FANOUT`、复制寄存器                                     |
+| `Clock Path Skew` 很大（尤其负值）  | 时钟树不平衡/时钟选择            | 检查时钟约束与 BUFG、看时钟树                                                |
+| 只有某几条路径负                      | 跨域未声明、伪路径、或真实慢路径 | 先用`report_timing -from/-to` 定位；再查 `clock_groups` / `false_path` |
 
 ## 练习
 
-1. 在报告原文里找到 required / arrival / slack 三行，以及 SCD/DCD/CPR 的位置；
-2. 若周期改为 10 ns，其余不变，WNS 与 Fmax 各是多少？
-3. `Clock Path Skew = −0.041` 对 setup 是**有利**还是**不利**？为什么？
-4. 某路径 `Tdata=9.5 ns`、`Tsu=0.1`、`Tu=0.05`、`Tskew=0`，周期 10 ns，slack 是多少？会违例吗？
-5. 为什么 hold 违例不能靠降频解决？
+1. 用第 1 课的报告，手算 WNS，并与报告值比较（差多少？为什么？）；
+2. 找出报告里 `Clock Pessimism Removal` 那一行，解释它为什么是正值、在 skew 里起什么作用；
+3. 如果周期从 20 ns 改成 10 ns，其余不变，WNS 会变成多少？
 
 <details><summary>答案</summary>
 
-1. 路径表末尾三行（required/arrival/slack）；顶部摘要里是 SCD/DCD/CPR。
-2. WNS = 16.907 − 10 = **6.907 ns**；Fmax **不变**（路径本身没变，仍约 323 MHz）。
-3. **不利**。DCD < SCD 表示捕获时钟**早到**，留给数据的时间更少；公式里 `+Tskew`（负值）使 slack 变小。
-4. slack = 10 + 0 − 0.05 − 0.1 − 9.5 = **0.35 ns**，通过。
-5. hold 检查的是**同一个时钟沿前后**的稳定窗口，与周期长短无关；降频不会让新数据来得更晚。
+1. 手算 16.875 vs 报告 16.907，差 0.032 ns（手算忽略了 Tsu、且用了简化公式；`Clock Path Skew` 已含 CPR，不能再重复加）；
+2. CPPR 是把"公共路径被算了两遍悲观"的部分扣回来，所以是减少悲观；报告里 CPR 本身是正值，它被加到 `Clock Path Skew` 里；
+3. 用报告值：16.907 − 10 = 6.907 ns；若用 Q1 的手算值：16.875 − 10 = 6.875 ns（均假设路径延迟不变），两者差 0.032 ns，来源同 Q1。
+
 </details>

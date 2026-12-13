@@ -75,10 +75,39 @@ def check_clean() -> int:
     return len(out)
 
 
+
+
+def _cells(line: str) -> int:
+    """数一行的表格单元格数；`\\|` 是转义的竖线，不算分隔符。"""
+    s = line.strip().replace("\\|", "")
+    return s.count("|") - 1
+
+
+def check_tables() -> int:
+    """markdown 表格列数校验：同表各行必须与表头列数一致。"""
+    n = 0
+    for md in ROOT.rglob("*.md"):
+        if ".git" in md.parts:
+            continue
+        expect = None
+        for i, raw in enumerate(md.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            line = raw.strip()
+            if line.startswith("|") and line.endswith("|"):
+                c = _cells(line)
+                if expect is None:
+                    expect = c
+                elif c != expect:
+                    errors.append(f"{md.relative_to(ROOT)}:{i} 表格列数 {c} != 表头 {expect}")
+                n += 1
+            else:
+                expect = None
+    return n
+
 def main() -> int:
     n_links = check_links()
     n_lessons = check_layout()
     n_files = check_clean()
+    n_rows = check_tables()
 
     if errors:
         print("发现 %d 个问题：" % len(errors))
@@ -86,7 +115,7 @@ def main() -> int:
             print("  -", e)
         return 1
 
-    print(f"OK：{n_links} 条相对链接、{n_lessons} 课、{n_files} 个跟踪文件")
+    print(f"OK：{n_links} 条相对链接、{n_rows} 行表格、{n_lessons} 课、{n_files} 个跟踪文件")
     return 0
 
 
