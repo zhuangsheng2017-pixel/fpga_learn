@@ -275,11 +275,24 @@ set_clock_groups -asynchronous \
 
 1. 在 `timing.xdc` 里给 `clk50m` 也写一条 `create_clock`（现在它在 io.xdc 里），观察是否报重复；
 2. 把 `virt_tft` 的周期从 30 ns 改成 25 ns，看 TFT 输出路径的 WNS 怎么变；
-3. 把 `set_clock_groups` 注释掉，跑一次 `report_timing_summary`，看 `Failing Endpoints` 是否变化。
+3. 把 `set_clock_groups` 注释掉，跑一次 `report_timing_summary`，看 `Failing Endpoints` 是否变化；
+4. `virt_tft` 为什么不直接建在输出脚上（`create_clock ...[get_ports TFT_clk]`）？
+5. `set_clock_groups -asynchronous` 会不会影响组内两个时钟之间的分析？
+6. 板上有一颗 25 MHz 晶振**只给外部 ADC 用**，FPGA 收到数据后用内部 100 MHz 采样。
+   该建物理时钟还是虚拟时钟？写出完整约束。
 
 <details><summary>答案要点</summary>
 
 1. 会报 `[Constraints 18-1055] ... completely overrides clock`，后写的覆盖先写的；
 2. 输出路径要求更紧，WNS 下降约 5 ns；
-3. 会出现大量 `pclk → clk_out*` 的跨域路径，`Failing Endpoints` 可能暴增，`check_timing` 里 `no_clock` 不变但 `Inter Clock Table` 会出现内容。
+3. 会出现大量 `pclk → clk_out*` 的跨域路径，`Failing Endpoints` 可能暴增，
+   `check_timing` 里 `no_clock` 不变，但 `Inter Clock Table` 会出现内容；
+4. 那等于在输出脚上另立一个时钟，和内部实际时钟的相位关系脱钩；
+   转发时钟应该用虚拟时钟，或 `create_generated_clock -source <内部引脚>`；
+5. 不会。`-asynchronous` 只作用于**组与组之间**，组内时钟照常分析；
+6. 用**虚拟时钟**（那 25 MHz 没进 FPGA 当时钟用）：
+   `create_clock -period 40.000 -name virt_adc` +
+   `set_input_delay -clock virt_adc -max ... -min ... [get_ports {adc_data[*]}]`；
+   数据进 100 MHz 域后还要加同步器处理 CDC。
 </details>
+
