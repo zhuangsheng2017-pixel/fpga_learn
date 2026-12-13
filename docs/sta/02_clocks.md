@@ -17,6 +17,11 @@ create_clock -period 20.000 -name clk50m [get_ports clk50m]
 create_clock -period 20.000 -name pclk [get_ports camera_pclk]
 ```
 
+> **术语 · 源同步（source-synchronous）**：时钟和数据由**同一端一起发出**，接收端用这根时钟采样。
+> 两个方向：摄像头把 `pclk` 随数据送给 FPGA（输入源同步）；FPGA 把 `TFT_clk` 随像素送给屏（输出源同步）。
+> 相对的是**系统同步**——板上有一颗共同时钟，收发两端各用它的副本打拍。
+> 输出源同步的时钟在 FPGA 里"没有对应物理时钟"，所以要用虚拟时钟建模，详见
+> [3.4 源同步](03_io.md#34-源同步source-synchronous)。
 > `get_ports` 取的是**顶层 Verilog 模块的端口名**，不是 XDC 里随便起的名字。名字必须和顶层模块的 `input`/`output`/`inout` 端口一致（区分大小写）。在 Vivado Tcl 控制台里用 `get_ports *` 可以列出所有顶层端口，用 `report_property [get_ports clk50m]` 可以看某个端口的属性。
 > 子模块的端口不是 `get_ports` 的对象；综合后它们变成实例的引脚/连线，用 `get_pins`、`get_nets` 访问（如 `get_pins u_sub/clk`）。
 
