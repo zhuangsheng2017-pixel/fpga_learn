@@ -20,8 +20,9 @@ create_clock -period 20.000 -name pclk [get_ports camera_pclk]
 > **术语 · 源同步（source-synchronous）**：时钟和数据由**同一端一起发出**，接收端用这根时钟采样。
 > 两个方向：摄像头把 `pclk` 随数据送给 FPGA（输入源同步）；FPGA 把 `TFT_clk` 随像素送给屏（输出源同步）。
 > 相对的是**系统同步**——板上有一颗共同时钟，收发两端各用它的副本打拍。
-> 输出源同步的时钟在 FPGA 里"没有对应物理时钟"，所以要用虚拟时钟建模，详见
-> [3.4 源同步](03_io.md#34-源同步source-synchronous)。
+> 输出源同步的时钟由 FPGA **内部产生再转发出去**：严格的建模是在转发管脚上定义
+> `create_generated_clock`，把它和内部时钟源关联起来；慢速接口也可以用一个同频的
+> **虚拟时钟**来近似。两种写法都见 [3.4 源同步](03_io.md#34-源同步source-synchronous)。
 > `get_ports` 取的是**顶层 Verilog 模块的端口名**，不是 XDC 里随便起的名字。名字必须和顶层模块的 `input`/`output`/`inout` 端口一致（区分大小写）。在 Vivado Tcl 控制台里用 `get_ports *` 可以列出所有顶层端口，用 `report_property [get_ports clk50m]` 可以看某个端口的属性。
 > 子模块的端口不是 `get_ports` 的对象；综合后它们变成实例的引脚/连线，用 `get_pins`、`get_nets` 访问（如 `get_pins u_sub/clk`）。
 
@@ -94,18 +95,19 @@ create_clock -period 30.000 -name virt_tft     ;# 注意：没有 [get_ports]
 
 ### 2.4.2 什么时候用
 
-判断标准只有一句：**被参考的时钟，在 FPGA 里有没有对应的物理时钟？**
+判断标准只有一句：**被参考的时钟，在 FPGA 里有没有对应的物理来源？**
+有（输入口进来的，或内部源转发到管脚的）就用物理时钟/生成时钟；纯粹只在外部的才用虚拟时钟。
 
 | 场景 | FPGA 里有这个时钟吗 | 用什么 |
 | --- | --- | --- |
 | 源同步**输入**（摄像头送 pclk + 数据） | 有（pclk 进 FPGA） | **物理时钟** `create_clock [get_ports pclk]` |
-| 源同步**输出**（FPGA 送时钟 + 数据给屏/ADC） | 没有（时钟是送出去的） | **虚拟时钟** |
+| 源同步**输出**（FPGA 送时钟 + 数据给屏/ADC） | 有内部时钟源，经 OBUF 转发到管脚；外部采样的是管脚上的副本 | **生成时钟** `create_generated_clock [get_ports TFT_clk]`（严格）；慢速接口也可用**同频虚拟时钟**近似 |
 | 系统同步接口（板上共同时钟，但 FPGA 内部没用它打拍） | 没有 | **虚拟时钟** |
 | 纯 IO 直通（输入→组合→输出，内部无时钟域） | 没有 | **虚拟时钟** |
 | 外部器件自己有时钟、FPGA 只发数据 | 没有 | **虚拟时钟** |
 
-反过来，只要那个时钟**进了 FPGA 并且被寄存器使用**，就必须用物理时钟（`get_ports`），
-用虚拟时钟建模会丢掉真实的时钟树延迟。
+反过来，在**输入侧**，只要那个时钟**进了 FPGA 并且被寄存器使用**，就必须用物理时钟（`get_ports`），
+用虚拟时钟建模会丢掉真实的时钟树延迟。输出侧同理：只要转发时钟有内部源，优先用生成时钟把它和源关联起来。
 
 ### 2.4.3 怎么写（四步）
 
@@ -292,8 +294,8 @@ set_clock_groups -asynchronous \
 2. 输出路径要求更紧，WNS 下降约 5 ns；
 3. 会出现大量 `pclk → clk_out*` 的跨域路径，`Failing Endpoints` 可能暴增，
    `check_timing` 里 `no_clock` 不变，但 `Inter Clock Table` 会出现内容；
-4. 那等于在输出脚上另立一个时钟，和内部实际时钟的相位关系脱钩；
-   转发时钟应该用虚拟时钟，或 `create_generated_clock -source <内部引脚>`；
+4. 那等于在输出脚上另立一个时钟，和内部时钟源的相位关系脱钩；
+   转发时钟应该用 `create_generated_clock -source <内部引脚>`（严格），或同频虚拟时钟（近似）；
 5. 不会。`-asynchronous` 只作用于**组与组之间**，组内时钟照常分析；
 6. 用**虚拟时钟**（那 25 MHz 没进 FPGA 当时钟用）：
    `create_clock -period 40.000 -name virt_adc` +

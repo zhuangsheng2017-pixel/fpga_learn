@@ -28,7 +28,8 @@ WNS 最差 setup 余量；TNS 所有 setup 违例之和；WHS/THS 是 hold 版�
 false_path 是按对象/方向逐条排除；clock_groups 是声明整组时钟之间的关系，更适合异步域，且不会漏。
 
 **8. 虚拟时钟什么时候用？**
-外部器件有时钟、FPGA 内部没有对应时钟：纯 IO 接口、源同步输出。
+外部器件有时钟、FPGA 内部没有对应物理来源：纯 IO 接口、板级共同时钟没进 FPGA 被使用等。
+源同步输出虽然有内部源，优先用 `create_generated_clock` 约束转发时钟；慢速接口可用同频虚拟时钟近似。
 
 **9. 源同步输出怎么约束？**
 定义转发时钟（generated clock 或虚拟时钟同频），再用 `set_output_delay -max/-min` 描述外部 Tsu/走线。
