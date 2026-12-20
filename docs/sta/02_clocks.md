@@ -118,21 +118,25 @@ create_clock -period 30.000 -name virt_tft     ;# 注意：没有 [get_ports]
 # ① 建虚拟时钟：只给周期和名字
 create_clock -period 30.000 -name virt_tft
 
-# ②（可选）描述外部时钟的延迟与抖动
-set_clock_latency    -source 1.500 [get_clocks virt_tft]   ;# 外部时钟到达 FPGA 前的走线/缓冲
-set_clock_uncertainty 0.150        [get_clocks virt_tft]   ;# 抖动 + 板级偏斜
+# ②（可选）描述虚拟时钟的延迟与抖动
+#   这里是输出接口（TFT）：虚拟时钟代表"屏那端用来采样的时钟"，
+#   它的源延迟 = 转发时钟从 FPGA 内部时钟源到屏采样点的延迟（时钟树/OBUF/板级走线，估算值）
+set_clock_latency    -source 1.500 [get_clocks virt_tft]
+set_clock_uncertainty 0.150        [get_clocks virt_tft]   ;# 抖动 + 板级（时钟/数据）偏斜
 
 # ③ 用 -clock 把 IO 延时挂到它上面
 set_output_delay -clock virt_tft -max 5.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs TFT_de}]
 set_output_delay -clock virt_tft -min 1.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs TFT_de}]
 
-# ④ 输入侧同理
+# ④ 输入接口要用另一个虚拟时钟做外部时钟参考（不是 virt_tft）
+# create_clock -period 40.000 -name virt_rx
+# set_clock_latency -source 0.800 [get_clocks virt_rx]   ;# 输入方向：外部时钟源 → FPGA 输入管脚
 # set_input_delay -clock virt_rx -max 2.000 [get_ports {adc_data[*]}]
 ```
 
 要点：
 
-- `-source` 的 latency 只对虚拟时钟有意义（物理时钟的延迟由工具算）；
+- `set_clock_latency -source` 是"时钟从源头到定义点"的延迟，**方向随接口而变**：输入接口是外部时钟→FPGA 管脚，输出接口是转发时钟从内部源→屏采样点。虚拟时钟没有物理链路可算，要手填；物理时钟的时钟树延迟由工具自动算，但定义点之前的外部延迟同样要用 `-source` 建模；
 - `set_output_delay` 的 `-max/-min` 是**外部器件的要求**（Tsu / −Th + 走线）；
 - **不要**把虚拟时钟加进 `set_clock_groups -asynchronous`：一旦声明异步，
   用它约束的那批 IO 路径会**直接不分析**，等于白写。
@@ -233,9 +237,10 @@ set_clock_groups -physically_exclusive -group [get_clocks clkC] -group [get_cloc
 # 手工加抖动/余量（PLL 一般已包含，谨慎使用）
 set_clock_uncertainty 0.100 [get_clocks clk_out1_pll]
 
-# 时钟延迟（Vivado 通常自动传播，手工设置仅用于虚拟时钟建模）
+# 时钟延迟：-source 是"源头→定义点"的延迟（外部走线/转发路径），
+# 不带 -source 是"定义点→寄存器"的时钟树延迟，物理时钟由工具自动算。
+# 虚拟时钟没有物理时钟树，只设 -source。
 set_clock_latency -source 1.5 [get_clocks virt_tft]
-set_clock_latency 2.0 [get_clocks virt_tft]
 ```
 
 经验值：
