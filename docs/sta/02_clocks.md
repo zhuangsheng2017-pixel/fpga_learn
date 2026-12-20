@@ -101,7 +101,7 @@ create_clock -period 30.000 -name virt_tft     ;# 注意：没有 [get_ports]
 | 场景 | FPGA 里有这个时钟吗 | 用什么 |
 | --- | --- | --- |
 | 源同步**输入**（摄像头送 pclk + 数据） | 有（pclk 进 FPGA） | **物理时钟** `create_clock [get_ports pclk]` |
-| 源同步**输出**（FPGA 送时钟 + 数据给屏/ADC，严格建模） | 有内部时钟源，经 OBUF 转发到管脚；外部采样的是管脚上的副本 | **生成时钟** `create_generated_clock -source <内部引脚> -divide_by 1 [get_ports TFT_clk]` |
+| 源同步**输出**（FPGA 送时钟 + 数据给屏/ADC，严格建模） | 有内部时钟源，经 OBUF 转发到 TFT_clk 管脚；屏采样的是这根输出管脚上的转发时钟 | **生成时钟** `create_generated_clock -source <内部引脚> -divide_by 1 [get_ports TFT_clk]` |
 | 源同步**输出**（同一接口，慢速近似） | 有内部源，但虚拟时钟不跟踪内部时钟树和转发路径 | **同频虚拟时钟** `create_clock -period <转发时钟周期> -name virt_tft` |
 | 系统同步接口（板上共同时钟，但 FPGA 内部没用它打拍） | 没有 | **虚拟时钟** |
 | 纯 IO 直通（输入→组合→输出，内部无时钟域） | 没有 | **虚拟时钟** |
