@@ -101,7 +101,7 @@ create_clock -period 30.000 -name virt_tft     ;# 注意：没有 [get_ports]
 | 场景 | FPGA 里有这个时钟吗 | 用什么 |
 | --- | --- | --- |
 | 源同步**输入**（摄像头送 pclk + 数据） | 有（pclk 进 FPGA） | **物理时钟** `create_clock [get_ports pclk]` |
-| 源同步**输出**（FPGA 送时钟 + 数据给屏/ADC，严格建模） | 有内部时钟源，经 OBUF 转发到 TFT_clk 管脚；屏采样的是这根输出管脚上的转发时钟 | **生成时钟** `create_generated_clock -source <内部引脚> -divide_by 1 [get_ports TFT_clk]` |
+| 源同步**输出**（FPGA 送时钟 + 数据给屏/ADC，严格建模） | 有内部时钟源，经 OBUF 转发到 TFT_clk 管脚；屏经 PCB 收到这根时钟，在屏的时钟输入脚采样 | **生成时钟** `create_generated_clock -source <内部引脚> -divide_by 1 [get_ports TFT_clk]` |
 | 源同步**输出**（同一接口，慢速近似） | 有内部源，但虚拟时钟不跟踪内部时钟树和转发路径 | **同频虚拟时钟** `create_clock -period <转发时钟周期> -name virt_tft` |
 | 系统同步接口（板上共同时钟，但 FPGA 内部没用它打拍） | 没有 | **虚拟时钟** |
 | 纯 IO 直通（输入→组合→输出，内部无时钟域） | 没有 | **虚拟时钟** |
@@ -120,7 +120,7 @@ create_clock -period 30.000 -name virt_tft
 
 # ②（可选）描述虚拟时钟的延迟与抖动
 #   这里是输出接口（TFT）：虚拟时钟代表"屏那端用来采样的时钟"，
-#   它的源延迟 = 转发时钟从 FPGA 内部时钟源到屏采样点的延迟（时钟树/OBUF/板级走线，估算值）
+#   它的源延迟 = 转发时钟从 FPGA 内部时钟源到屏的时钟输入脚的延迟（时钟树/OBUF/板级走线，估算值）
 set_clock_latency    -source 1.500 [get_clocks virt_tft]
 set_clock_uncertainty 0.150        [get_clocks virt_tft]   ;# 抖动 + 板级（时钟/数据）偏斜
 
@@ -136,7 +136,8 @@ set_output_delay -clock virt_tft -min 1.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs
 
 要点：
 
-- `set_clock_latency -source` 是"时钟从源头到定义点"的延迟，**方向随接口而变**：输入接口是外部时钟→FPGA 管脚，输出接口是转发时钟从内部源→屏采样点。虚拟时钟没有物理链路可算，要手填；物理时钟的时钟树延迟由工具自动算，但定义点之前的外部延迟同样要用 `-source` 建模；
+- `set_clock_latency -source` 是"时钟从源头到定义点"的延迟，**方向随接口而变**：输入接口是外部时钟→FPGA 管脚，输出接口是转发时钟从内部源→屏的时钟输入脚。虚拟时钟没有物理链路可算，要手填；物理时钟的时钟树延迟由工具自动算，但定义点之前的外部延迟同样要用 `-source` 建模；
+- 参考点取在**屏的时钟输入脚**，不是屏内部的采样寄存器：屏内部的输入缓冲/时钟树延迟已包含在屏 datasheet 的 Tsu/Th 里，不要再算一遍；
 - `set_output_delay` 的 `-max/-min` 是**外部器件的要求**（Tsu / −Th + 走线）；
 - **不要**把虚拟时钟加进 `set_clock_groups -asynchronous`：一旦声明异步，
   用它约束的那批 IO 路径会**直接不分析**，等于白写。
