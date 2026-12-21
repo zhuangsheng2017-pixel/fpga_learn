@@ -105,21 +105,24 @@ Clock Uncertainty = 0.035 ns
 Clock Path Skew   = -0.041 ns
 ```
 
-代入（这里忽略 Tsu，只做量级估算；`− 0.041` 就是 `+skew`，因为 `skew = −0.041`）：
+其中 Vivado 的 `Data Path Delay` 已经把 Tco（C→Q）和组合/布线延迟合在一起了（本例 3.049 ns），所以可以直接代入 1.2 的 `Tco + Tdata`。
+
+代入（`− 0.041` 就是 `+skew`，因为 `skew = −0.041`；报告末尾还有一行 setup 检查项 `FDCE (Setup_fdce_C_D)`，本例增量是 `+0.032`）：
 
 ```
-slack ≈ 20.000 − 3.049 − 0.035 + (−0.041) ≈ 16.875
+slack ≈ 20.000 − 3.049 − 0.035 + (−0.041) + 0.032 = 16.907
 ```
 
-报告写 16.907，差 0.03 ns 来自取整/报告口径差异；手算还忽略了 Tsu（若计入，手算值会更小）——**手算能对上量级就够了**，工程上直接看报告的 `Requirement` 和 `Arrival`。
+这 0.032 ns 不是取整误差，而是报告里 setup 检查项那一行的符号贡献（本例为正；其他单元/路径也可能是负，直接照报告累加）。省掉它会得到 16.875；**手算能对上报告的 `Requirement` 和 `Arrival` 就够了**，工程上以报告为准。
 
 ## 1.4 OCV 与 CPPR
 
 - **OCV（On-Chip Variation）**：同一工艺角下，芯片内部不同位置/晶体管之间的延迟差异，工具按"最悲观"组合算（setup 时发射慢、捕获快；hold 时相反）；
 - **CPPR（Common Path Pessimism Removal）**：发射和捕获时钟在分叉前走的是同一段路径，这段的悲观被**加回**一点。
-- 报告里会有 `Clock Pessimism Removal (CPR) = 0.449ns` 这样的行，**CPR 本身是正值**（= 公共路径 max delay − min delay），在 `Clock Path Skew = DCD − SCD + CPR` 里被加回去；如果你看到负值，那是 `Clock Path Skew` 这一行，不是 CPR。
+- 报告里会有 `Clock Pessimism Removal (CPR)` 这样的行，用来修正公共路径被重复计算的悲观量。**报告显示的 CPR 值可正可负**（本仓库的 `timing.rpt` 里两种情况都有），不要默认它是正值。
+- setup 路径报告写的是 `Clock Path Skew = DCD − SCD + CPR`，hold 路径写的是 `DCD − SCD − CPR`；`Clock Path Skew` 这一行已经含 CPR 修正。
 
-> 注意：1.2 公式里的 `skew` 是 `T_capture_path − T_launch_path`（不含 CPR）；报告里的 `Clock Path Skew` 已经包含 CPR。手算时如果直接用报告值，就不要再重复加 CPR。
+> 注意：1.2 公式里的 `skew` 是 `T_capture_path − T_launch_path`（不含 CPR）；报告里的 `Clock Path Skew` 已经包含 CPR。手算时如果直接用报告值，就不要再重复加/减 CPR。
 
 ## 1.5 四个数字的含义
 
@@ -149,13 +152,13 @@ slack ≈ 20.000 − 3.049 − 0.035 + (−0.041) ≈ 16.875
 ## 练习
 
 1. 用第 1 课的报告，手算 WNS，并与报告值比较（差多少？为什么？）；
-2. 找出报告里 `Clock Pessimism Removal` 那一行，解释它为什么是正值、在 skew 里起什么作用；
+2. 找出报告里 `Clock Pessimism Removal` 那一行，解释它的符号（本例为正值；其他路径可能为负）和在 skew 里起什么作用；
 3. 如果周期从 20 ns 改成 10 ns，其余不变，WNS 会变成多少？
 
 <details><summary>答案</summary>
 
-1. 手算 16.875 vs 报告 16.907，差 0.032 ns（手算忽略了 Tsu、且用了简化公式；`Clock Path Skew` 已含 CPR，不能再重复加）；
-2. CPPR 是把"公共路径被算了两遍悲观"的部分扣回来，所以是减少悲观；报告里 CPR 本身是正值，它被加到 `Clock Path Skew` 里；
-3. 用报告值：16.907 − 10 = 6.907 ns；若用 Q1 的手算值：16.875 − 10 = 6.875 ns（均假设路径延迟不变），两者差 0.032 ns，来源同 Q1。
+1. 手算 16.875 vs 报告 16.907，差 0.032 ns，就是报告里 `FDCE (Setup_fdce_C_D)` 这一行的 `+0.032`；加上后与报告一致。`Clock Path Skew` 已含 CPR，不能再重复加；
+2. CPPR 是把"公共路径被算了两遍悲观"的部分扣回来，方向是减少悲观；具体显示值可正可负，setup 报告用 `DCD − SCD + CPR`，hold 报告用 `DCD − SCD − CPR`，以报告的表达式符号为准；
+3. 用报告值：16.907 − 10 = 6.907 ns（假设路径延迟和检查项不变）。
 
 </details>

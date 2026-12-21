@@ -143,7 +143,7 @@ set_false_path -to [get_ports {camera_sclk}]
 | `clk_out2_pll`（MIG 200 MHz） | 5 ns | 2.499 ns | 126 |
 | 全设计 | —— | **0.982 ns** | 16065 |
 
-结论：**补齐约束之后一条违例都没有**，瓶颈仍然在 MIG 内部的 200 MHz 域（0.982 ns）。
+结论：**补齐约束之后一条违例都没有**，瓶颈仍然在 MIG 内部（0.982 ns 的路径是 sync_pulse→mem_refclk，不在顶层用户逻辑里）。
 这也反面说明：如果只写 `create_clock(clk50m)`，112 个寄存器"没人管"，
 WNS 报告里的"通过"是假的。
 

@@ -27,7 +27,7 @@ check_timing
 | `unconstrained_internal_endpoints` | ✅ | 内部路径没约束 |
 | `no_input_delay` | ✅ | 输入端口没约束 |
 | `no_output_delay` | ✅（时钟输出除外） | 输出端口没约束 |
-| `multiple_clock` | 通常为 0 | 一个寄存器被多时钟驱动（CDC 没处理好） |
+| `multiple_clock` | 通常为 0 | 一个寄存器的时钟脚有多路时钟到达（时钟 mux/多个时钟定义等）；要检查时钟结构，不等于数据 CDC 问题 |
 | `partial_input_delay` | ✅ | 只给了 max 或只给 min |
 
 本仓库第 7 课实测：
@@ -46,9 +46,13 @@ check_timing
 clk50m        20.000 ns   50 MHz    板载
 clk_out1_pll  20.000 ns   50 MHz    初始化逻辑
 clk_out2_pll   5.000 ns  200 MHz    MIG 输入
-clk_out4_pll  30.000 ns   33.3 MHz  TFT 像素
+clk_out3_pll  42.000 ns   23.81 MHz XCLK 输出（只输出，不采样）
+clk_out4_pll  30.000 ns   33.33 MHz TFT 像素
 pclk          20.000 ns   50 MHz    摄像头（假设值）
+virt_tft      30.000 ns   33.33 MHz TFT 输出参考（虚拟时钟，无端点）
 ```
+
+此外还有 `clkfbout_pll`（PLL 反馈）和 MIG/PHY 内部生成的 18 个时钟（400/800 MHz 等），它们是报告里数量最多的部分，不用逐个认识。
 
 ## 6.4 Intra Clock Table：谁最紧
 
@@ -58,8 +62,10 @@ clk_out4_pll   +25.802 ns   189 端点
 pclk           +14.380 ns   216 端点
 clk_out2_pll   + 2.499 ns   126 端点
 mem_refclk     + 1.412 ns     1 端点
-freq_refclk    + 0.001 ns     8 端点   ← 几乎贴线
+freq_refclk    WPWS +0.001 ns  8 端点   ← 脉冲宽度检查，不是 setup WNS
 ```
+
+注意：Intra Clock Table 里 WNS/WHS 与 WPWS 是不同列。`freq_refclk` 这一行没有 setup/hold 端点（WNS/WHS 为空），`0.001 ns` 是 **WPWS（脉冲宽度余量）**，不能当成 WNS。
 
 读法：
 
@@ -83,7 +89,7 @@ Clock Uncertainty:      0.215ns
 | 项 | 看什么 | 结论 |
 | --- | --- | --- |
 | Source/Destination | 是不是自己的模块 | 这条在 MIG 内部，不用管 |
-| Requirement | 周期或时钟沿差 | 1.406 ns 说明是 400 MHz 域 |
+| Requirement | 周期或时钟沿差 | 这里 1.406 ns 是 `sync_pulse` 下降沿到 `mem_refclk` 上升沿的**沿差**，不是 400 MHz 的周期（`mem_refclk` 周期是 2.5 ns，`sync_pulse` 是 40 ns） |
 | Data Path Delay | 逻辑 vs 布线 | logic 0 → 纯布线/同步路径 |
 | Logic Levels | 组合深度 | 0 级 → 不是逻辑问题 |
 | Skew | 时钟到达差 | 占了要求的 1/3 |
@@ -122,13 +128,13 @@ Data Path Delay: 5.8ns (logic 0.9, route 4.9)
 
 ## 练习
 
-1. 打开 `lessons/07_top_integrate/timing.rpt`，找出 `freq_refclk` 那行的 WNS，解释为什么这么小；
+1. 打开 `lessons/07_top_integrate/timing.rpt`，看 `freq_refclk` 那行的数值；它到底是 WNS 还是别的检查？为什么这么小？
 2. 找一条 `Logic Levels = 0` 的路径，说明它不是逻辑问题；
 3. 如果 `check_timing` 报 `no_output_delay: 24`，你会先补哪几个端口？为什么？
 
 <details><summary>答案要点</summary>
 
-1. 800 MHz（1.25 ns 周期），8 个端点，余量几乎为 0，属 IP 内部；
+1. 那一行没有 setup/hold 端点，`0.001 ns` 是 WPWS（脉冲宽度检查余量），不是 WNS；800 MHz（1.25 ns 周期）下脉冲宽度余量很小，属 IP 内部；
 2. 纯布线/同步路径（如 MIG 内部的 sync_pulse → SYNCIN）；
 3. 先补**真正有时序要求**的（TFT 的 RGB/HS/VS/DE），慢速/静态的（LED、I2C）用 `false_path` 明确排除，而不是不管。
 </details>

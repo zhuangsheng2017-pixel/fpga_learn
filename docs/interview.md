@@ -45,9 +45,9 @@
 
 | 题 | 要点 | 仓库证据 |
 | --- | --- | --- |
-| setup/hold 的物理含义？ | setup 是数据要在时钟沿**之前**稳定的时间；hold 是沿**之后**还要保持的时间。slack = 周期 − 数据路径 − 不确定度 ± 偏斜 | 第 1 课（WNS 16.9 的拆解） |
+| setup/hold 的物理含义？ | setup 是数据要在时钟沿**之前**稳定的时间；hold 是沿**之后**还要保持的时间。setup slack = 周期 + 时钟偏斜 − 数据路径 − Tsu − 不确定度 | 第 1 课（WNS 16.9 的拆解） |
 | 建立时间违例怎么修？ | 先分域 → 看 `Logic Levels` 和 `Data Path Delay` → 组合太深插流水线，布线太长改布局/降扇出，假违例改约束 | 第 8 课 §5 |
-| 时钟偏斜对 setup / hold 的影响？ | 时钟到达捕获端晚 → setup 更紧、hold 更松；反之相反 | 第 8 课违例里 skew 4.912 ns |
+| 时钟偏斜对 setup / hold 的影响？ | 时钟到达捕获端晚 → setup 更松、hold 更紧；反之相反 | 第 8 课违例里 skew 4.912 ns |
 | `false_path` / `multicycle` / `clock_groups` 分别什么时候用？ | false：逻辑上不需要验（慢速信号、异步域）；multicycle：每 N 拍才采一次；clock_groups：声明两个时钟异步 | `hw/constrs/timing.xdc` |
 | 为什么看 `check_timing` 优先于 WNS？ | **WNS 只统计已约束的路径**，未约束的路径它根本不看 | 第 8 课 §2（112 → 0） |
 

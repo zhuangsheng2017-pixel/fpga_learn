@@ -36,18 +36,21 @@
 ## 1. slack 公式：所有 STA 问题的起点
 
 ```
-setup:  slack = 周期 − 数据路径延迟 − 时钟不确定度 + 时钟悲观度 − 时钟偏斜
-hold :  slack = 数据路径延迟 − 保持要求 − 时钟偏斜
+setup: slack = T + Clock Path Skew − Data Path Delay − Tsu − Clock Uncertainty
+hold : slack = Data Path Delay − Th − Clock Path Skew − Clock Uncertainty
 ```
+
+这里的 `Clock Path Skew` 直接用报告里的值（已含 CPR）；`Tsu`/`Th` 对应报告末尾 `Setup_...`/`Hold_...` 检查行的带符号增量。
 
 `slack > 0` 才算过。看一条真实路径（第 1 课的 LED 工程）：
 
 ```
 Requirement      : 20.000 ns       ← 时钟周期
-Data Path Delay  : 3.049 ns        ← 组合逻辑 + 布线
+Data Path Delay  : 3.049 ns        ← 组合逻辑 + 布线（已含 C→Q）
 Clock Uncertainty: 0.035 ns        ← 抖动
-Clock Path Skew  : -0.041 ns       ← 两个触发器时钟到达时间的差
-Slack            : 16.907 ns       ≈ 20 − 3.049 − 0.035 − 0.041
+Clock Path Skew  : -0.041 ns       ← 两个触发器时钟到达时间的差（已含 CPR）
+Setup_fdce_C_D   : +0.032 ns       ← 报告末尾的 setup 检查项
+Slack            : 16.907 ns       ≈ 20 − 3.049 − 0.035 + (−0.041) + 0.032
 ```
 
 **关键理解**：slack 是"还剩多少时间"，不是"跑得多快"。
@@ -62,7 +65,7 @@ Vivado 只分析**被约束的路径**。没约束的路径不会出现在 WNS �
 ```
 约束前：  check_timing → 112 个寄存器没有时钟（camera_pclk 域）
           WNS 报告     → 0.982 ns，0 违例        ← 假象！
-约束后：  check_timing → 0
+约束后：  check_timing → 关键项 0（时钟输出等有理由的保留项除外）
           WNS 报告     → 0.982 ns（MIG 域），pclk 域 14.380 ns
 ```
 
@@ -119,9 +122,9 @@ create_clock -period 30.000 -name virt_tft            ;# 没有绑定端口 = �
 set_output_delay -clock virt_tft -max 5.000 [get_ports {TFT_rgb[*]}]
 ```
 
-它表达的是"**在 30 ns 的周期里，数据要在时钟沿之后 5 ns 内到达外部**"。
+它表达的是：相对于 `virt_tft` 的采样沿，FPGA 输出端要留出 5 ns 的外部 setup 预算（屏的 Tsu + 板级数据-时钟走线差），不是“数据在时钟沿之后 5 ns 内到达”。
 更严格的做法是用 `create_generated_clock` 把 TFT_clk 定义成"从 clk_out4 转发出去的时钟"，
-但对这种慢速并口，虚拟时钟已经够用，而且不会因为 IP 内部引脚路径变化而失效。
+但对这种慢速并口，虚拟时钟已经够用，而且不依赖 IP 内部引脚路径（转发频率变了要同步改周期）；真实是否满足仍要按板级参数校准。
 
 > 面试里如果被问"转发时钟怎么约束"，先答**源同步 + output delay**，
 > 再提虚拟时钟/generated clock 两种建模方式，最后补一句"实际还要看屏的 datasheet 给建立保持时间"。
@@ -174,9 +177,7 @@ Clock Path Skew:        4.912ns  (DCD 4.912ns)
 1. **Requirement 只有 4 ns**，而 **Data Path Delay 已经 7.319 ns**，其中
    **5.862 ns 是布线**（`Logic Levels = 1`，只有一个 IBUF！）。
 2. **Input Delay 2 ns** 也吃掉了半个周期。
-3. **Clock Path Skew 4.912 ns**：`camera_pclk` 要经过 IBUF → BUFG → 全局时钟网络，
-   到寄存器的时候已经晚了 8.9 ns，而数据只经过 IBUF 就到了——**时钟比数据晚到**，
-   等价于把可用的采样窗口进一步压缩。
+3. **Clock Path Skew 4.912 ns**：捕获时钟比参考时钟晚到（正 skew）。按 setup 公式，正 skew 其实会**增大**可用窗口、帮助 setup；真正把 slack 拉负的是 Input Delay 2 ns + 内部数据路径 7.319 ns（其中路由 5.862 ns）已经超过 4 ns 周期。
 
 **结论**：这条违例不是"逻辑写得太复杂"，而是**这个接口在 250 MHz 下物理上不可行**
 （板级走线 + IBUF 延迟 + 时钟树延迟就超过了 4 ns）。正确的做法不是去优化

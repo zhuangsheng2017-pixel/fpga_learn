@@ -25,12 +25,12 @@ create_clock -period 20.000 -name sys_clk [get_ports clk50m]
 **后果**：前面那条失效，所有引用 `clk50m` 的约束报错/失效。
 **修**：一个时钟只写一次，或统一命名。
 
-## 坑 3：PLL 输出域没人管
+## 坑 3：自己分频/派生的时钟没人管
 
-只写了 `create_clock` 给输入晶振，以为输出自动就有约束。
+只写了 `create_clock` 给输入晶振，以为所有派生时钟都自动有约束。
 
-**现象**：`check_timing` 报 `no_clock: N`，N 可能是几百。
-**修**：MMCM 输出通常自动派生；若改过名/手工分频，必须 `create_generated_clock`。
+**现象**：MMCM/PLL 的输出通常会自动派生；但你用计数器分频、经过 mux/门控或工具认不出的时钟，会报 `no_clock: N`，相关寄存器没人管。
+**修**：MMCM/PLL 输出一般自动派生；手工分频/组合逻辑产生的时钟必须 `create_generated_clock`；用 `report_clocks` 检查。
 
 ## 坑 4：输入端口没 `set_input_delay`
 
@@ -69,7 +69,7 @@ set_false_path -from [all_registers]     ;# 灾难
 ## 坑 10：只看 WNS 不看 check_timing
 
 **现象**：WNS 正，但上板不稳。
-**修**：固定流程——`check_timing` 清零 → 域表 → 最差路径 → `report_cdc`。
+**修**：固定流程——`check_timing` 逐项确认（未解释项应为 0）→ 域表 → 最差路径 → `report_cdc`。
 
 ---
 

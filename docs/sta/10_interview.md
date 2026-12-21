@@ -17,12 +17,12 @@ WNS 最差 setup 余量；TNS 所有 setup 违例之和；WHS/THS 是 hold 版�
 先分域 → 看路径（Logic Levels / route 占比 / skew）→ 排除假违例（异步域、慢速信号）→ 改代码（流水线、寄存器复制）或改实现（phys_opt、布局约束）。
 
 **5. 时钟偏斜对 setup/hold 的影响？**
-捕获端时钟晚到 → setup 更紧、hold 更松；早到则相反。
+捕获端时钟晚到（capture 比 launch 晚）→ setup 更松、hold 更紧；早到则相反。
 
 ## 约束写法
 
 **6. 多周期为什么要配 hold？**
-`-setup N` 会把 hold 检查移到第 N−1 拍，等于放松了 hold。必须加 `-hold N-1` 把它拉回第 1 拍。
+`-setup N` 会把 hold 检查推到第 N−1 拍，等于放松了 hold。必须加 `-hold N-1` 把它拉回同一沿（0 拍）。
 
 **7. `false_path` 和 `clock_groups` 的区别？**
 false_path 是按对象/方向逐条排除；clock_groups 是声明整组时钟之间的关系，更适合异步域，且不会漏。
@@ -32,7 +32,7 @@ false_path 是按对象/方向逐条排除；clock_groups 是声明整组时钟�
 源同步输出虽然有内部源，优先用 `create_generated_clock` 约束转发时钟；慢速接口可用同频虚拟时钟近似。
 
 **9. 源同步输出怎么约束？**
-定义转发时钟（generated clock 或虚拟时钟同频），再用 `set_output_delay -max/-min` 描述外部 Tsu/走线。
+定义转发时钟（generated clock 或虚拟时钟同频），再用 `set_output_delay -max/-min` 描述外部 Tsu/Th 与数据/时钟走线差。
 
 **10. DDR 接口怎么约束？**
 双边沿：`-clock` + `-clock_fall`，多条用 `-add_delay`；总线偏斜用 `set_bus_skew`。
@@ -71,7 +71,7 @@ recovery/removal 检查；复位撤销要在各时钟域同步（异步复位、
 Logic Levels 大 → 组合太深，插流水线；route 占比高 → 布局/扇出问题。
 
 **20. 约束文件怎么组织、怎么进版本管理？**
-拆 io.xdc（引脚/电平）与 timing.xdc（时钟/IO 延时/例外）；每次改动重跑并保存报告，commit 里写清"改了什么、WNS 前后变化"。
+拆 io.xdc（引脚/电平）与 timing.xdc（时钟/IO 延时/例外）；PCB 走线变化也会影响 timing.xdc 里的 IO 延时。每次改动重跑并保存报告，commit 里写清"改了什么、WNS 前后变化"。
 
 ---
 
@@ -79,6 +79,6 @@ Logic Levels 大 → 组合太深，插流水线；route 占比高 → 布局/�
 
 被问"你做过什么时序收敛"时：
 
-> 我的工程最差 WNS 0.982 ns，但它出现在 MIG 内部的 sync_pulse→mem_refclk 路径上，不是我的逻辑；我自己写的三个域分别是 15.6 / 14.4 / 25.8 ns。真正花时间的是发现"112 个寄存器没有时钟"——报告显示 0 违例，是假通过。补完约束后 check_timing 才清零。
+> 我的工程最差 WNS 0.982 ns，但它出现在 MIG 内部的 sync_pulse→mem_refclk 路径上，不是我的逻辑；我自己写的三个域分别是 15.6 / 14.4 / 25.8 ns。真正花时间的是发现"112 个寄存器没有时钟"——报告显示 0 违例，是假通过。补完约束后 check_timing 的关键项才清掉（时钟输出等有理由的保留项除外）。
 
 这段话同时体现：**会读报告、知道假通过、能区分 IP 与自己的逻辑**。

@@ -38,7 +38,7 @@ WNS(ns)   TNS(ns)   Failing Endpoints   WHS(ns)   THS(ns)
 
 ---
 
-## 2. Clock Summary：26 个时钟，你只需要认识 5 个
+## 2. Clock Summary：26 个时钟，数据通路要认识 5 个
 
 MIG 会带进来一堆内部时钟（`freq_refclk` 800 MHz、`iserdes_clk` 400 MHz…），
 第一次看会被吓到。**先找你自己约束过的那几个**：
@@ -51,7 +51,7 @@ MIG 会带进来一堆内部时钟（`freq_refclk` 800 MHz、`iserdes_clk` 400 M
 | `clk_out4_pll` | 30 ns | 33.33 MHz | TFT 像素时钟 |
 | `pclk` | 20 ns | 50 MHz（**假设值**） | 摄像头 DVP 输入 |
 
-其余 21 个是 MIG 的 PHY 内部时钟（400 / 800 MHz），**由 IP 自己约束**，不用管。
+其余 21 个里：18 个是 MIG/PHY 内部派生（400 / 800 MHz 等，**由 IP 自己约束**），另外是 `clk_out3_pll`（只做 XCLK 输出）、`clkfbout_pll`（PLL 反馈）和 `virt_tft`（TFT 输出的虚拟参考，不驱动寄存器）。所以“数据通路要认识 5 个”和“总数 26”并不矛盾。
 
 ---
 
@@ -66,11 +66,9 @@ MIG 会带进来一堆内部时钟（`freq_refclk` 800 MHz、`iserdes_clk` 400 M
 | `mem_refclk` | +1.412 ns | 1 | MIG 内部 400 MHz |
 | `oserdes_clk` | +1.195 ns | 4 | MIG 输出串行器 |
 | `iserdes_clk` | +1.029 ns | 16 | MIG 输入串行器 |
-| `freq_refclk` | **+0.001 ns** | 8 | MIG 内部 800 MHz，**几乎贴线** |
+| `freq_refclk` | **WPWS +0.001 ns** | 8 | 800 MHz；该行没有 setup/hold 端点，这个数是脉冲宽度余量 |
 
-**怎么读**：先看有没有负数（有就是违例），再看"谁最接近 0"。
-这里 `freq_refclk` 只剩 1 ps——**这是 IP 内部留的余量，不是你设计的问题**，
-但你要知道"整个工程最紧的地方在 800 MHz 的那条路上"。
+**怎么读**：WNS/WHS 与 WPWS 是不同检查，别把脉冲宽度的 1 ps 当成 setup 余量。这里的 WNS 最差是 0.982 ns（MIG 内部）；`freq_refclk` 的 +0.001 ns 是 WPWS。先看 WNS/WHS 有没有负数，再看谁最接近 0。
 
 ---
 
@@ -86,18 +84,18 @@ Requirement      : 1.406ns      (mem_refclk 上升沿 5.000 − sync_pulse 下�
 Data Path Delay  : 0.528ns      (logic 0.000ns, route 0.528ns)
 Logic Levels     : 0
 Clock Path Skew  : 0.501ns
-Clock Uncertainty: 0.215ns      (TSJ 0.071 + DJ 0.177 + PE 0.120)
+Clock Uncertainty: 0.215ns      (sqrt(0.071^2 + 0.177^2)/2 + 0.120 ≈ 0.215)
 ```
 
 ### 逐项解读
 
 | 项 | 值 | 含义 |
 | --- | --- | --- |
-| Requirement | 1.406 ns | 400 MHz 时钟下，两条时钟沿之间只有这么点时间 |
+| Requirement | 1.406 ns | sync_pulse（40 ns）下降沿到 mem_refclk（2.5 ns）上升沿的沿差，不是 400 MHz 周期 |
 | Data Path | 0.528 ns | **纯布线**（logic 0 级）——中间没有任何逻辑 |
 | Logic Levels | 0 | 就是一根线，说明这是**时钟/同步路径**，不是数据计算 |
 | Skew | 0.501 ns | 两个时钟源的到达差，占了 1.406 的三分之一 |
-| Slack | 0.982 | 1.406 − 0.528 + 0.501 − 0.215 ≈ 0.98 ✓ |
+| Slack | 0.982 | 1.406 − 0.528 + 0.501 − 0.215 + (−0.182) = 0.982 ✓（−0.182 是报告里的 setup 检查项 `Setup_phy_control_MEMREFCLK_SYNCIN`） |
 
 **这条路径在 MIG 内部**（`plle2_i/CLKOUT2 → PHY_CONTROL.SYNCIN`），
 是 DDR3 PHY 的同步脉冲跨到 400 MHz 域，**你的 RTL 一行都没参与**。
@@ -173,9 +171,8 @@ Clock Uncertainty: 0.215ns      (TSJ 0.071 + DJ 0.177 + PE 0.120)
 
 ## 9. 练习：打开报告找答案
 
-**练习 1**：`timing.rpt` 里 `freq_refclk` 的 WNS 是多少？它为什么这么小？
-<details><summary>答案</summary>+0.001 ns，8 个端点。它是 MIG 内部的 800 MHz 时钟，
-周期只有 1.25 ns，几乎把所有余量吃光——这是 IP 的固有特性。</details>
+**练习 1**：`timing.rpt` 里 `freq_refclk` 那行的 +0.001 ns 是 WNS 吗？它是什么检查？
+<details><summary>答案</summary>不是 WNS。该行没有 setup/hold 端点，+0.001 ns 是 8 个端点的 **WPWS（脉冲宽度余量）**。800 MHz 周期只有 1.25 ns，接近最小脉宽限制，属于 IP 内部特性。</details>
 
 **练习 2**：`pclk` 域有多少个时序端点？WNS 多少？
 <details><summary>答案</summary>216 个端点，WNS 14.380 ns。</details>

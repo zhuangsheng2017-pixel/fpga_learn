@@ -43,20 +43,20 @@ create_clock -period 20.000 -name pclk [get_ports camera_pclk]
 需要手写的三种情况：
 
 1. **你自己用逻辑分频**（`reg` 翻转）出来的时钟；
-2. **改了 MMCM 输出的名字/相位**；
+2. **时钟经过 mux/门控/手工相移等工具不能自动推导的派生**；
 3. **转发到管脚的时钟**（源同步输出）。
 
 ```tcl
 # 逻辑分频得到的 25 MHz
-create_generated_clock -name clk25 -source [get_pins pll/inst/mmcm_adv_inst/CLKOUT0] \
+create_generated_clock -name clk25 -source [get_pins pll/inst/plle2_adv_inst/CLKOUT0] \
     -divide_by 2 [get_pins div_reg/Q]
 
 # 转发到 TFT 管脚的时钟（用源引脚做 source）
-create_generated_clock -name tft_clk -source [get_pins pll/inst/mmcm_adv_inst/CLKOUT3] \
+create_generated_clock -name tft_clk -source [get_pins pll/inst/plle2_adv_inst/CLKOUT3] \
     -divide_by 1 [get_ports TFT_clk]
 ```
 
-- `-source`：主时钟来自哪个引脚（这里是 MMCM 输出）；
+- `-source`：主时钟来自哪个引脚（这里是 MMCM/PLL 输出）；
 - `-divide_by 2`：输出**频率** = 主时钟频率 / 2（周期 ×2）；
 - `[get_pins div_reg/Q]`：生成时钟定义在分频寄存器的输出引脚上；
 - `-divide_by 1`：不分频，只做转发（常用于输出到管脚的时钟）。
@@ -75,8 +75,9 @@ create_generated_clock -name tft_clk -source [get_pins pll/inst/mmcm_adv_inst/CL
 
 > `-divide_by 1` 并非"什么都不做"：它是在告诉 Vivado"这个引脚上的时钟是主时钟的 1:1 生成时钟"。不写的话，TFT 输出路径可能被当成无约束或异步路径。
 
-> 如果 `pll` 模块例化了多次（如 `u_pll0`、`u_pll1`），层次路径要带上实例名：`u_pll0/inst/mmcm_adv_inst/CLKOUT0`、`u_pll1/inst/mmcm_adv_inst/CLKOUT0`。每个实例要单独约束，时钟名要唯一。
+> 如果 `pll` 模块例化了多次（如 `u_pll0`、`u_pll1`），层次路径要带上实例名：`u_pll0/inst/plle2_adv_inst/CLKOUT0`、`u_pll1/inst/plle2_adv_inst/CLKOUT0`。每个实例要单独约束，时钟名要唯一。
 > 注意：这里的 `pll` 是**实例名**，不是模块名。如果写成 `pll u_pll (...)`，路径就是 `u_pll/inst/...`；只有一个实例时也一样，实例名叫什么就用什么。
+> 本工程的 PLL IP 是 `PLLE2_ADV`，所以内部实例名是 `plle2_adv_inst`（`clk_out4` 对应 `CLKOUT3`）；换用 MMCM IP 时实例名和引脚的对应关系以 IP 为准，不要照抄本文的例子里路径。
 
 关键参数：`-divide_by`、`-multiply_by`、`-edges {1 3 5}`（非 50% 占空比）、`-invert`。
 
@@ -151,24 +152,24 @@ set_output_delay -clock virt_tft -max 5.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs
 set_output_delay -clock virt_tft -min 1.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs TFT_de}]
 ```
 
-含义：示例假设屏在 `TFT_clk` 上升沿采样，数据在沿前 5 ns 稳定、沿后 1 ns 仍保持。
-`-max 5.0` / `-min 1.0` 只是按"屏的 Tsu/Th + 板级走线"设的占位值——本仓库没有 PCB 走线数据和屏 datasheet，**不是签核值**，也不能据此判断板上一定满足。
+含义：这里只是占位假设，不是 datasheet 值。`-max` 编码外部 Tsu 对应的预算，`-min` 编码 `−Th` 对应的预算；两者都是外部要求换算后的值，不是“数据在沿前 5 ns / 沿后 1 ns”的字面时序参数。本仓库没有 PCB 走线数据和屏 datasheet，**不是签核值**，也不能据此判断板上一定满足。
 
 ### 2.4.5 例子二：同一接口的"严格写法"（对比）
 
 ```tcl
 # 用生成时钟：把输出脚上的时钟定义成 clk_out4 的 1:1 转发
 create_generated_clock -name tft_clk_fwd \
-    -source [get_pins pll/inst/mmcm_adv_inst/CLKOUT3] \
+    -source [get_pins pll/inst/plle2_adv_inst/CLKOUT3] \
     -divide_by 1 [get_ports TFT_clk]
 
-set_output_delay -clock tft_clk_fwd -max 5.000 [get_ports {TFT_rgb[*]}]
+set_output_delay -clock tft_clk_fwd -max 5.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs TFT_de}]
+set_output_delay -clock tft_clk_fwd -min 1.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs TFT_de}]
 ```
 
 | | 虚拟时钟 | 生成时钟 |
 | --- | --- | --- |
-| 精度 | 一般（不跟踪内部时钟树） | 高（含内部时钟树延迟） |
-| 稳定性 | IP 改了也不失效 | 依赖内部引脚路径，IP 改动要跟着改 |
+| 精度 | 不跟踪内部时钟树/转发路径，误差取决于未建模部分 | 含内部时钟树/转发路径延迟 |
+| 稳定性 | 不依赖内部引脚路径；但转发频率变了要同步改周期 | 依赖内部引脚路径，IP 重构/改引脚要跟着改 |
 | 适用 | 慢速并口（TFT、LED 排线） | 高速源同步（DDR、千兆接口） |
 
 ### 2.4.6 例子三：系统同步输入（外部芯片送数据，FPGA 只收）
@@ -189,7 +190,7 @@ set_input_delay -clock virt_adc -min 2.000 [get_ports {adc_data[*]}]
 | --- | --- |
 | 虚拟时钟拿去约束内部寄存器路径 | 不可能——它没有端口，寄存器不会"在"这个时钟域里 |
 | 周期写错（和实际转发时钟不一致） | 时序报告全错，可能"过了"但上板出问题 |
-| `set_input_delay` 忘了写 `-clock` | 默认挂到某个时钟上，结果不可控 |
+| `set_input_delay` 忘了写 `-clock` | 参考时钟不明确（依赖端口/设计中的时钟），约束可能挂错对象或报错 |
 | 虚拟时钟与已有物理时钟同名 | 覆盖，报 `[Constraints 18-1055]` |
 | 把虚拟时钟加进 `-asynchronous` 组 | 用它约束的 IO 路径不再被分析 |
 | 用虚拟时钟却不写 `set_*_delay` | 只是建了个没人用的时钟对象 |
@@ -198,8 +199,8 @@ set_input_delay -clock virt_adc -min 2.000 [get_ports {adc_data[*]}]
 
 ```tcl
 report_clocks                 ;# 虚拟时钟也在列表里，但没有 source pin
-report_timing -path_group virt_tft   ;# 能看到挂在这个时钟下的 IO 路径
-check_timing                  ;# no_input_delay / no_output_delay 应为 0
+report_timing -group virt_tft ;# 能看到挂在这个时钟下的 IO 路径
+check_timing                  ;# 逐项确认；no_input_delay/no_output_delay 若不为 0，要能解释（如时钟输出 TFT_clk）
 ```
 
 ## 2.5 时钟关系：`set_clock_groups`
@@ -213,12 +214,8 @@ check_timing                  ;# no_input_delay / no_output_delay 应为 0
 
 ```tcl
 # 完全异步（最常见）：pclk 与板上时钟域异步
-# clk50m 和它的 MMCM 输出是同步的，必须放在同一组
-set_clock_groups -asynchronous \
-    -group [get_clocks pclk] \
-    -group [get_clocks "clk50m clk_out1_pll"]
-
-# 或者用 -include_generated_clocks 自动带上 clk50m 的所有生成时钟
+# clk50m 和它经 MMCM/PLL 派生的输出是一个同步时钟域，放在同一组；
+# 用 -include_generated_clocks 自动带上这些生成时钟，避免漏掉
 set_clock_groups -asynchronous \
     -group [get_clocks pclk] \
     -group [get_clocks -include_generated_clocks clk50m]
@@ -230,12 +227,12 @@ set_clock_groups -logically_exclusive -group [get_clocks clkA] -group [get_clock
 set_clock_groups -physically_exclusive -group [get_clocks clkC] -group [get_clocks clkD]
 ```
 
-**注意**：`-asynchronous` 只对**组之间**生效，组内时钟照常分析；同一时钟域的多个时钟（如 MMCM 的多路输出）不能随便分组——它们的相位关系是确定的。
+**注意**：`-asynchronous` 只对**组之间**生效，组内时钟照常分析。同一个物理时钟域（如 MMCM 的多路输出）之间如果有需要做同步时序分析的路径，就不能随便分组——它们的相位关系是确定的；只有当这些域之间所有跨域路径都经过异步 FIFO/握手、且你确认不需要同步分析时，才可以把它们声明成异步。声明时记得用 `-include_generated_clocks`（或显式写出生成时钟），否则生成时钟会漏在组外。
 
 ## 2.6 时钟不确定度与延迟
 
 ```tcl
-# 手工加抖动/余量（PLL 一般已包含，谨慎使用）
+# 用户额外的 uncertainty：会叠加在工具算的 jitter/phase error 之上，没有依据不要乱加
 set_clock_uncertainty 0.100 [get_clocks clk_out1_pll]
 
 # 时钟延迟：-source 是"源头→定义点"的延迟（外部走线/转发路径），
@@ -267,12 +264,17 @@ set_clock_groups -asynchronous \
     -group [get_clocks clk_out1_pll] ...
 ```
 
+> 这段是实际文件的节选：它把 `clk50m` 和每个 PLL 输出**分别**放进不同的异步组，是按“各功能域之间跨域走异步 FIFO”的设计意图写的，**不是通用模板**。另外，它没有用 `-include_generated_clocks`，所以 MIG 内部由 `clk_out2` 等派生的时钟不在这些组里；报告 Inter Clock Table 里仍能看到 `clk_out4_pll → clk_pll_i` 等跨组路径。若要把整个时钟域声明异步，更完整的写法是用 `-include_generated_clocks` 或显式纳入这些生成时钟。
+
 报告（`lessons/07_top_integrate/timing.rpt` 的 Clock Summary）一共列出 **26 个时钟**：
 
 | 归谁 | 数量 | 说明 |
 | --- | ---: | --- |
-| MIG 内部派生 | **20** | `mem_refclk` 400 MHz、`freq_refclk` 800 MHz、`iserdes/oserdes` 系列 |
-| 我们自己约束的 | **6** | 见下表 |
+| MIG/PHY 内部派生 | **18** | `mem_refclk` 400 MHz、`freq_refclk` 800 MHz、`iserdes/oserdes` 系列、`sync_pulse`、`pll_clk3_out`、`clk_pll_i`、`pll_clkfbout` |
+| 顶层用到的用户时钟 | **6** | 见下表；其中 `clk50m`/`pclk` 是显式约束，4 路 PLL 输出由工具自动派生 |
+| PLL 自动反馈 | **1** | `clkfbout_pll` |
+| 虚拟时钟 | **1** | `virt_tft` |
+| **合计** | **26** | |
 
 | 时钟 | 周期 | 频率 | 顶层信号 | 用途 |
 | --- | ---: | ---: | --- | --- |
@@ -283,14 +285,14 @@ set_clock_groups -asynchronous \
 | `clk_out4_pll` | 30.000 ns | 33.33 MHz | `loc_clk33m` | TFT 像素时钟 |
 | `pclk` | 20.000 ns | 50 MHz（假设） | `camera_pclk` | DVP 输入 |
 
-> 所以常说"**要认识 5 个**"，指的是参与数据通路的那 5 个；`clk_out3` 只做 XCLK 输出。
-> `virt_tft` 是虚拟时钟，**不计入**这 26 个。
+> 所以常说"**要认识 5 个**"，指的是参与数据通路的那 5 个（`clk50m`、`clk_out1`、`clk_out2`、`clk_out4`、`pclk`）；`clk_out3` 只做 XCLK 输出。
+> `virt_tft` 也在这 26 个里（Clock Summary 里能看到），但它不驱动任何寄存器，所以不会出现在 Intra Clock Table；`clkfbout_pll` 是 PLL 的自动反馈时钟。
 > 第 7 路 `clk_out5`（9 MHz，4.3 寸屏备选）因为顶层没用（取的是 33 MHz 那路），综合时被优化掉了，报告里看不到。
 
 ## 练习
 
 1. 在 `timing.xdc` 里给 `clk50m` 也写一条 `create_clock`（现在它在 io.xdc 里），观察是否报重复；
-2. 把 `virt_tft` 的周期从 30 ns 改成 25 ns，看 TFT 输出路径的 WNS 怎么变；
+2. 把 `virt_tft` 的周期从 30 ns 改成 25 ns（实际转发时钟仍是 30 ns），看 TFT 输出路径的 WNS 怎么变；这个实验说明了什么？
 3. 把 `set_clock_groups` 注释掉，跑一次 `report_timing_summary`，看 `Failing Endpoints` 是否变化；
 4. `virt_tft` 为什么不直接建在输出脚上（`create_clock ...[get_ports TFT_clk]`）？
 5. `set_clock_groups -asynchronous` 会不会影响组内两个时钟之间的分析？
@@ -300,15 +302,14 @@ set_clock_groups -asynchronous \
 <details><summary>答案要点</summary>
 
 1. 会报 `[Constraints 18-1055] ... completely overrides clock`，后写的覆盖先写的；
-2. 输出路径要求更紧，WNS 下降约 5 ns；
+2. 工具会按 30 ns 发射时钟和 25 ns 虚拟捕获时钟做跨频率分析，报告的 WNS 已不能代表真实接口；虚拟时钟周期必须与实际转发时钟一致（改 PLL 频率时两者一起改）。想单独观察 setup 收紧的效果，应把 `virt_tft` 的 `-max` 调小（见第 3 章练习 2），而不是只改虚拟时钟周期；
 3. 会出现大量 `pclk → clk_out*` 的跨域路径，`Failing Endpoints` 可能暴增，
    `check_timing` 里 `no_clock` 不变，但 `Inter Clock Table` 会出现内容；
 4. 那等于在输出脚上另立一个时钟，和内部时钟源的相位关系脱钩；
    转发时钟应该用 `create_generated_clock -source <内部引脚>`（严格），或同频虚拟时钟（近似）；
 5. 不会。`-asynchronous` 只作用于**组与组之间**，组内时钟照常分析；
-6. 用**虚拟时钟**（那 25 MHz 没进 FPGA 当时钟用）：
-   `create_clock -period 40.000 -name virt_adc` +
-   `set_input_delay -clock virt_adc -max ... -min ... [get_ports {adc_data[*]}]`；
-   数据进 100 MHz 域后还要加同步器处理 CDC。
+6. 先判断 25 MHz 和 FPGA 内部 100 MHz 的关系：
+   - **同源、有确定相位**：25 MHz 没进 FPGA 当时钟用时，建虚拟时钟 `create_clock -period 40.000 -name virt_adc`，加 `set_input_delay -clock virt_adc -max ... -min ... [get_ports {adc_data[*]}]`；数据进 100 MHz 域仍要按 CDC 做同步器/握手。
+   - **不同源/相位无关**（“只给 ADC 用”通常就是这种）：这是异步输入，**不能用 `set_input_delay` 假装同步**；把到第一级同步器的路径按异步处理（`set_clock_groups -asynchronous` 或 `set_false_path`；只想限组合延迟可用 `set_max_delay -datapath_only`），再接两级同步器。虚拟时钟只用于描述外部发射时钟，不是内部 100 MHz 的 setup/hold 依据。
 </details>
 

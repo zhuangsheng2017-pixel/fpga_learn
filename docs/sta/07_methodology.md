@@ -7,7 +7,7 @@
 ② IO        set_input_delay / set_output_delay
 ③ 例外      false_path / multicycle / max_delay
 ④ 特殊      case_analysis / disable_timing
-⑤ 验收      check_timing 清零 → report_cdc → WNS/WHS
+⑤ 验收      check_timing 逐项确认（无未解释项）→ report_cdc → WNS/WHS
 ⑥ 回归      改约束必重跑，与基线对比
 ```
 
@@ -25,7 +25,7 @@
 好处：
 
 - review 时一眼看出"这是引脚问题还是时序问题"；
-- 改 PCB 只动 io.xdc，改逻辑只动 timing.xdc；
+- 改引脚/电平动 io.xdc，改逻辑/时序动 timing.xdc；注意 PCB 走线长度变化也会影响 timing.xdc 里的板级 IO 延时，不能只改 io.xdc；
 - 出问题能快速二分。
 
 ## 7.3 约束也是一份"设计文档"
@@ -50,7 +50,7 @@ git diff hw/constrs/          # 改了什么
 2. 保存 `timing.rpt`、`util.rpt`；
 3. 与上一版对比 WNS/WHS/资源（本仓库 `lessons/*/timing.rpt` 就是快照）。
 
-> 建议：把"约束变更 + 前后 WNS 对比"写进 commit message（本仓库的 `timing.xdc` 提交就是这么做的）。
+> 建议：把“约束变更 + 前后 WNS/未约束寄存器数”写进 commit message。本仓库补约束的那次提交就写了“112 个未约束寄存器 → 0”；你的项目也可以顺手带上 WNS/WHS 前后值。
 
 ## 7.5 什么时候该改约束、什么时候该改代码
 
@@ -80,11 +80,12 @@ create_clock -period 20.000 -name pclk [get_ports camera_pclk]
 # 转发时钟（输出）
 create_clock -period 30.000 -name virt_tft
 
-# 异步域
+# 异步域：pclk 与 sys_clk（连同 PLL 派生时钟）互异步
+# 注意：不要把 virt_tft 这种给 IO 当参考的虚拟时钟放进 async 组，
+#       否则 TFT 输出路径直接不分析
 set_clock_groups -asynchronous \
     -group [get_clocks pclk] \
-    -group [get_clocks sys_clk] \
-    -group [get_clocks virt_tft]
+    -group [get_clocks -include_generated_clocks sys_clk]
 
 #=========================================================
 # 2) IO
@@ -106,6 +107,8 @@ set_false_path -to [get_ports {i2c_scl}]       ;# 400 kHz 开漏
 set_property CFGBVS VCCO [current_design]
 set_property CONFIG_VOLTAGE 3.3 [current_design]
 ```
+
+> 模板里的 `2.000`/`0.500`/`5.000`/`1.000` 都是占位值，不是某块板的实测；用之前要按 datasheet、PCB 走线和示波器/IBIS 结果替换。
 
 ## 练习
 

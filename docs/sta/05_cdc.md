@@ -13,8 +13,8 @@
 
 后果：
 
-- 单比特：下游可能晚一拍看到新值（**功能上通常可接受**）；
-- 多比特：不同位"摔"向不同方向 → 采到**新旧混合值**（功能错误）。
+- 单比特：下游可能晚一拍或多拍看到新值、也可能仍采到旧值；用同步器后，对单比特**电平/控制信号**通常可接受；
+- 多比特：不同位"摔"向不同方向 → 采到**新旧混合值**（功能错误），必须用格雷码/FIFO/握手保证一致性。
 
 ## 5.2 四种常见同步结构
 
@@ -43,6 +43,8 @@ set_clock_groups -asynchronous -group [get_clocks pclk] -group [get_clocks clk_o
 set_max_delay -datapath_only -from [get_cells u_sync/rq1_reg] -to [get_cells u_ctrl/ack_reg] 4.000
 ```
 
+`set_max_delay` 只限制路径延迟，**不能替代同步器**；跨域结构本身仍要正确（同步器、握手或 FIFO）。
+
 ### ③ 不要做的事
 
 - 用 `set_false_path` 一条条写（漏一条就翻车），用 `clock_groups` 一次性表达；
@@ -69,7 +71,7 @@ report_cdc -details
 另外看：
 
 - `report_clock_interaction`：有没有"未声明关系"的时钟对；
-- `check_timing` 里的 `multiple_clock`：一个寄存器被多个时钟驱动。
+- `check_timing` 里的 `multiple_clock`：一个寄存器的时钟脚有多路时钟到达（时钟 mux/多个时钟定义等），要检查时钟结构，不等于数据 CDC 问题。
 
 ## 5.5 复位也要跨域
 
@@ -88,7 +90,7 @@ always @(posedge clk or negedge rst_n)
 
 | 位置 | 做法 |
 | --- | --- |
-| `hw/rtl/ddr3_ctrl_2port` | 写侧 pclk 域、读侧 clk_out4 域，中间是两个 **异步 FIFO IP** |
+| `hw/rtl/ddr3_ctrl_2port` | `fifo_axi4_adapter` 里有两个异步 FIFO：写 FIFO 跨 **pclk ↔ DDR 控制器 ui_clk**，读 FIFO 跨 **ui_clk ↔ clk_out4（TFT）**；pclk 和 clk_out4 不直接同步 |
 | `hw/constrs/timing.xdc` | `set_clock_groups -asynchronous` 把 pclk 与 PLL 输出分开 |
 | `lessons/09_async_fifo` | 手写异步 FIFO：格雷码 + 两级同步 + 3 条断言 |
 
