@@ -151,8 +151,8 @@ set_output_delay -clock virt_tft -max 5.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs
 set_output_delay -clock virt_tft -min 1.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs TFT_de}]
 ```
 
-含义：屏在 `TFT_clk` 上升沿采样，数据必须在沿前 5 ns 稳定、沿后 1 ns 仍保持。
-`-max 5.0` 来自"屏的 Tsu + 板级走线"，`-min 1.0` 来自"−Th + 走线"。
+含义：示例假设屏在 `TFT_clk` 上升沿采样，数据在沿前 5 ns 稳定、沿后 1 ns 仍保持。
+`-max 5.0` / `-min 1.0` 只是按"屏的 Tsu/Th + 板级走线"设的占位值——本仓库没有 PCB 走线数据和屏 datasheet，**不是签核值**，也不能据此判断板上一定满足。
 
 ### 2.4.5 例子二：同一接口的"严格写法"（对比）
 
