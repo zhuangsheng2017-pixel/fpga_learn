@@ -138,7 +138,7 @@ set_output_delay -clock virt_tft -min 1.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs
 
 - `set_clock_latency -source` 是"时钟从源头到定义点"的延迟，**方向随接口而变**：输入接口是外部时钟→FPGA 管脚，输出接口是转发时钟从内部源→屏的时钟输入脚。虚拟时钟没有物理链路可算，要手填；物理时钟的时钟树延迟由工具自动算，但定义点之前的外部延迟同样要用 `-source` 建模；
 - 参考点取在**屏的时钟输入脚**，不是屏内部的采样寄存器：屏内部的输入缓冲/时钟树延迟已包含在屏 datasheet 的 Tsu/Th 里，不要再算一遍；
-- `set_output_delay` 的 `-max/-min` 是**外部器件的要求**（Tsu / −Th + 走线）；
+- `set_output_delay` 的 `-max/-min` 不是单纯走线延时，而是**外部器件的要求**：外部 Tsu/Th + 数据板级走线（相对参考时钟；时钟板级走线若已计入 clock latency 就别重复算）；FPGA 内部 FF→管脚的延迟由工具自己算；
 - **不要**把虚拟时钟加进 `set_clock_groups -asynchronous`：一旦声明异步，
   用它约束的那批 IO 路径会**直接不分析**，等于白写。
 
