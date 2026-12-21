@@ -9,7 +9,7 @@
 | --- | --- | --- | ---: |
 | 1 | [01_basics.md](01_basics.md) | 建立/保持、slack 公式、CPPR、OCV | 2 h |
 | 2 | [02_clocks.md](02_clocks.md) | 主时钟、生成时钟、虚拟时钟、时钟组 | 3 h |
-| 3 | [03_io.md](03_io.md) | input/output delay、源同步、转发时钟、DDR | 3 h |
+| 3 | [03_io.md](03_io.md) | input/output delay、源同步、转发时钟、DDR、板级验证（示波器/IBIS） | 4 h |
 | 4 | [04_exceptions.md](04_exceptions.md) | false path、多周期、max_delay、case analysis | 2 h |
 | 5 | [05_cdc.md](05_cdc.md) | 亚稳态、同步器、CDC 约束与检查 | 2 h |
 | 6 | [06_reports.md](06_reports.md) | check_timing、各类报告怎么读 | 2 h |

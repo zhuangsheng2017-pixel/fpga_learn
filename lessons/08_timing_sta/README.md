@@ -96,6 +96,7 @@ set_input_delay -clock pclk -min 0.500 [get_ports {camera_data[*] camera_href ca
 
 **2 ns 从哪来**：摄像头和 FPGA 之间走线约 5~10 cm，加上摄像头输出缓冲，
 量级是 1~2 ns。**这是个估计值**——真实值要用示波器测，或者用 IBIS 做板级仿真。
+具体测量和仿真流程见 [03_io.md §3.9](../../docs/sta/03_io.md)。
 写注释比写精确数字更重要。
 
 输出延时同理，描述的是"数据离开 FPGA 后到被采样"的时间：
