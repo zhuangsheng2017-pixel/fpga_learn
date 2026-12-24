@@ -104,9 +104,11 @@ create_clock -period 30.000 -name virt_tft     ;# 注意：没有 [get_ports]
 | 源同步**输入**（摄像头送 pclk + 数据） | 有（pclk 进 FPGA） | **物理时钟** `create_clock [get_ports pclk]` |
 | 源同步**输出**（FPGA 送时钟 + 数据给屏/ADC，严格建模） | 有内部时钟源，经 OBUF 转发到 TFT_clk 管脚；屏经 PCB 收到这根时钟，在屏的时钟输入脚采样 | **生成时钟** `create_generated_clock -source <内部引脚> -divide_by 1 [get_ports TFT_clk]` |
 | 源同步**输出**（同一接口，慢速近似） | 有内部源，但虚拟时钟不跟踪内部时钟树和转发路径 | **同频虚拟时钟** `create_clock -period <转发时钟周期> -name virt_tft` |
-| 系统同步接口（板上共同时钟，但 FPGA 内部没用它打拍） | 没有 | **虚拟时钟** |
+| 系统同步接口（板上共同时钟，FPGA 也用它采样） | 有（共同时钟进 FPGA） | **物理时钟** `create_clock [get_ports ...]`；输出侧外部参考如要单独建模，可在相位关系明确时用同源虚拟时钟 |
 | 纯 IO 直通（输入→组合→输出，内部无时钟域） | 没有 | **虚拟时钟** |
-| 外部器件自己有时钟、FPGA 只发数据 | 没有 | **虚拟时钟** |
+| 外部器件自己有时钟、FPGA 只发数据（两时钟有确定相位关系） | 没有 | **虚拟时钟** |
+
+> 虚拟时钟只是建模参考时钟，前提是收发两端有确定的相位关系。如果外部时钟和 FPGA 内部时钟完全无关，那是异步接口：不能靠 input/output delay 保证数据正确，必须做同步器/FIFO/握手和异步约束（见 2.4.6）。
 
 源同步输出的那两行是**同一个接口的二选一**：严格用生成时钟（2.4.5），慢速/图省事用同频虚拟时钟（2.4.4）。
 
@@ -189,17 +191,26 @@ set_output_delay -clock tft_clk_fwd -min 1.000 [get_ports {TFT_rgb[*] TFT_hs TFT
 | 稳定性 | 不依赖内部引脚路径；但转发频率变了要同步改周期 | 依赖内部引脚路径，IP 重构/改引脚要跟着改 |
 | 适用 | 慢速并口（TFT、LED 排线） | 高速源同步（DDR、千兆接口） |
 
-### 2.4.6 例子三：系统同步输入（外部芯片送数据，FPGA 只收）
+### 2.4.6 例子三：外部 ADC 送数据，FPGA 用另一个时钟采样
+
+板上 25 MHz 振荡器只给 ADC 做发送时钟；ADC 在 25 MHz 下输出数据，FPGA 用内部 100 MHz 采样。先只描述 ADC 的**发射端**：
 
 ```tcl
-# 板上有一颗 25 MHz 振荡器同时给 FPGA 和 ADC；FPGA 内部并没有用这 25 MHz
+# 这个虚拟时钟只描述 ADC 的“发射时钟”（6.0/2.0 是示例值，真实值要按 datasheet/走线算）
 create_clock -period 40.000 -name virt_adc
 set_input_delay -clock virt_adc -max 6.000 [get_ports {adc_data[*]}]
 set_input_delay -clock virt_adc -min 2.000 [get_ports {adc_data[*]}]
 ```
 
-这里数据由外部 25 MHz 打拍、进 FPGA 后被**内部另一个时钟**采样——
-所以是"跨时钟域 + IO 延时"，除了 `set_input_delay`，还要用同步器处理 CDC。
+**关键是要分两种情况：**
+
+- **25 MHz 和 FPGA 内部 100 MHz 没有相位关系**：这是异步输入。`set_input_delay` 只是在说“ADC 的输出相对 ADC 自己的时钟晚多少到 FPGA 管脚”，**不能让 100 MHz 的采样变成同步采样**。必须处理 CDC：
+  - 单比特电平/控制信号：两级同步器；
+  - 多比特数据：不要在 100 MHz 域逐位打两拍（会采到新旧混合值），要用异步 FIFO/握手保证数据一致性。
+  - 跨域路径按异步处理（`set_clock_groups -asynchronous` 或 `set_false_path`；要限制路径延迟可用 `set_max_delay -datapath_only`）。声明异步后，上面那条 `set_input_delay` 不再用于 100 MHz 的 setup/hold 检查，它只保留了“描述外部发射端”的意义。
+- **100 MHz 与 25 MHz 同源、有确定相位**：那它们不是异步关系，要把相位关系建出来。25 MHz 若进了 FPGA 作为 PLL 参考或寄存器时钟，应建**物理时钟/生成时钟**，而不是只用虚拟时钟。
+
+一句话：**虚拟时钟只能描述“外部时钟长什么样、数据相对它怎么来”，不能代替 CDC 处理。** 如果数据进 FPGA 后由无关时钟采样，除了 input delay，还要同步器/FIFO + 异步约束，三者缺一不可。
 
 ### 2.4.7 常见错误
 
