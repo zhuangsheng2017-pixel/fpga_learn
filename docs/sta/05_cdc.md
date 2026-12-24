@@ -49,6 +49,7 @@ set_max_delay -datapath_only -from [get_cells u_sync/rq1_reg] -to [get_cells u_c
 
 - 用 `set_false_path` 一条条写（漏一条就翻车），用 `clock_groups` 一次性表达；
 - 给**多比特总线**只加同步器不加格雷码/FIFO；
+- 以为建了虚拟时钟就处理了 CDC：虚拟时钟不驱动寄存器，只用作 I/O 参考模型；CDC 仍要靠同步器/FIFO/握手和异步约束；
 - 觉得"仿真过了就没问题"——**CDC 的 bug 仿真基本测不出来**。
 
 ## 5.4 怎么检查 CDC
