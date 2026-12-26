@@ -342,7 +342,8 @@ set_clock_groups -asynchronous \
    转发时钟应该用 `create_generated_clock -source <内部引脚>`（严格），或同频虚拟时钟（近似）；
 5. 不会。`-asynchronous` 只作用于**组与组之间**，组内时钟照常分析；
 6. 先判断 25 MHz 和 FPGA 内部 100 MHz 的关系：
-   - **同源、有确定相位**：25 MHz 没进 FPGA 当时钟用时，建虚拟时钟 `create_clock -period 40.000 -name virt_adc`，加 `set_input_delay -clock virt_adc -max ... -min ... [get_ports {adc_data[*]}]`；数据进 100 MHz 域仍要按 CDC 做同步器/握手。
+   - **同源、有确定相位**：通常意味着 25 MHz（或同一主时钟）确实作为 PLL 参考/物理时钟进入 FPGA；把进入 FPGA 的时钟建物理主时钟（或生成时钟），PLL 的 100 MHz 由工具派生，不要用虚拟时钟绕过这条真实路径。
    - **不同源/相位无关**（“只给 ADC 用”通常就是这种）：这是异步输入，**不能用 `set_input_delay` 假装同步**；把到第一级同步器的路径按异步处理（`set_clock_groups -asynchronous` 或 `set_false_path`；只想限组合延迟可用 `set_max_delay -datapath_only`），再接两级同步器。虚拟时钟只用于描述外部发射时钟，不是内部 100 MHz 的 setup/hold 依据。
+   - 如果 25 MHz 完全没进 FPGA、只是板上的另一个振荡器，就没有可用的相位关系；不要为了“同源”硬建一个虚拟时钟。
 </details>
 
