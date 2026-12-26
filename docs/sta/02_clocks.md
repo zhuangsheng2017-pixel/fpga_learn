@@ -142,8 +142,7 @@ set_output_delay -clock virt_tft -min 1.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs
 - `set_clock_latency -source` 是"时钟从源头到定义点"的延迟，**方向随接口而变**：输入接口是外部时钟→FPGA 管脚，输出接口是转发时钟从内部源→屏的时钟输入脚。虚拟时钟没有物理链路可算，要手填；物理时钟的时钟树延迟由工具自动算，但定义点之前的外部延迟同样要用 `-source` 建模；
 - 参考点取在**屏的时钟输入脚**，不是屏内部的采样寄存器：屏内部的输入缓冲/时钟树延迟已包含在屏 datasheet 的 Tsu/Th 里，不要再算一遍；
 - `set_output_delay` 的 `-max/-min` 不是单纯走线延时，而是**外部器件的要求**：外部 Tsu/Th + 数据板级走线（相对参考时钟；时钟板级走线若已计入 clock latency 就别重复算）；FPGA 内部 FF→管脚的延迟由工具自己算；
-- **不要**把虚拟时钟加进 `set_clock_groups -asynchronous`：一旦声明异步，
-  用它约束的那批 IO 路径会**直接不分析**，等于白写。
+- **不要**把一个用来约束“需要做 setup/hold 分析的同步 IO”的虚拟时钟加进 `set_clock_groups -asynchronous`：一旦声明异步，用它约束的那批 IO 路径会直接不分析。**例外**：如果接口本来就是异步的（如 2.4.6 的异步 ADC 输入），可以把虚拟发射时钟和捕获时钟声明异步；但这时 `set_input_delay` 不再用于捕获域的 setup/hold，CDC 另靠同步器/FIFO。
 
 ### 2.4.4 例子一：TFT 输出（本仓库）
 
@@ -226,7 +225,7 @@ set_input_delay -clock virt_adc -min 2.000 [get_ports {adc_data[*]}]
 | 周期写错（和实际转发时钟不一致） | 时序报告全错，可能"过了"但上板出问题 |
 | `set_input_delay` 忘了写 `-clock` | 参考时钟不明确（依赖端口/设计中的时钟），约束可能挂错对象或报错 |
 | 虚拟时钟与已有物理时钟同名 | 覆盖，报 `[Constraints 18-1055]` |
-| 把虚拟时钟加进 `-asynchronous` 组 | 用它约束的 IO 路径不再被分析 |
+| 把虚拟时钟加进 `-asynchronous` 组 | 该虚拟时钟约束的同步 IO 路径不再被分析；异步接口本来就是例外，但此时 input delay 也不再用于捕获域 |
 | 用虚拟时钟却不写 `set_*_delay` | 只是建了个没人用的时钟对象 |
 
 ### 2.4.8 怎么确认写对了
