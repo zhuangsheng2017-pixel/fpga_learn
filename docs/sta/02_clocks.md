@@ -335,7 +335,7 @@ set_clock_groups -asynchronous \
 <details><summary>答案要点</summary>
 
 1. 会报 `[Constraints 18-1055] ... completely overrides clock`，后写的覆盖先写的；
-2. 不是“两个都变成 25”。改 `virt_tft` 只改约束，不改 PLL：发射时钟仍是 `clk_out4_pll` 的 30 ns，只是捕获参考 `virt_tft` 变成了 25 ns；工具会按这两个不同周期的时钟分析，结果不能代表真实接口。虚拟时钟周期必须与实际转发时钟一致；如果要把真实接口改成 25 ns，要同时改 PLL（clk_out4 输出）和 `virt_tft` 周期。想单独观察 setup 收紧，应把 `set_output_delay -max` **调大**（外部 setup 预算变大），不是调小；调小是放松（见第 3 章练习 2）；
+2. 不是“两个都变成 25”。改 `virt_tft` 只改约束，不改 PLL：发射时钟仍是 `clk_out4_pll` 的 30 ns，只是捕获参考 `virt_tft` 变成了 25 ns；工具会按这两个不同周期的时钟分析，结果不能代表真实接口。虚拟时钟周期必须与实际转发时钟一致；如果要把真实接口改成 25 ns，要同时改 PLL（clk_out4 输出）和 `virt_tft` 周期。想单独观察 setup 收紧，应把 `set_output_delay -max` **调大**（外部 setup 预算变大），不是调小；调小是放松（见第 3 章练习 2）。把虚拟时钟周期改小也不等于“对同一个 30 ns 接口单纯收紧”：它把捕获参考的周期也改了，工具按两个不同周期的时钟关系分析；要只给同一个 30 ns 接口留 margin，应保持两个时钟都是 30 ns，调大 `-max` 或加 `set_clock_uncertainty`；
 3. 会出现大量 `pclk → clk_out*` 的跨域路径，`Failing Endpoints` 可能暴增，
    `check_timing` 里 `no_clock` 不变，但 `Inter Clock Table` 会出现内容；
 4. 那等于在输出脚上另立一个时钟，和内部时钟源的相位关系脱钩；
