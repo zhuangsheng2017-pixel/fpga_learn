@@ -1,5 +1,7 @@
 # 第 2 章 · 时钟约束
 
+> **人话版**：时钟约束就是告诉 Vivado“这个钟多快、从哪来、哪些钟之间不用互算”。没有时钟约束，后面所有时序都不算数。
+
 ## 2.1 为什么一切从时钟开始
 
 Vivado 不知道你的板子晶振是 50 MHz 还是 100 MHz。没有时钟约束：
@@ -8,6 +10,8 @@ Vivado 不知道你的板子晶振是 50 MHz 还是 100 MHz。没有时钟约束
 - 你看到的"0 违例"可能是**假通过**（本仓库第 7 课就踩过：112 个寄存器没时钟）。
 
 ## 2.2 主时钟 `create_clock`
+
+> **人话版**：`create_clock` = 告诉 Vivado“板子上这个引脚有一个多快的真实时钟”，名字只是给工具用的别名。
 
 ```tcl
 # 板载 50 MHz 晶振
@@ -38,6 +42,8 @@ create_clock -period 20.000 -name pclk [get_ports camera_pclk]
 | 占空比 | 默认 50%，可用 `-waveform {0 5}` 改 |
 
 ## 2.3 生成时钟 `create_generated_clock`
+
+> **人话版**：PLL/MMCM 的输出工具自己认得，会自动建；自己用分频器、MUX、门控、转发管脚弄出来的时钟，就要告诉它“这个钟从哪个钟来、分频多少”。
 
 **大多数情况不用手写**：MMCM/PLL 的输出 Vivado 会自动派生（名字形如 `clk_out1_pll`）。
 需要手写的三种情况：
@@ -82,6 +88,8 @@ create_generated_clock -name tft_clk -source [get_pins pll/inst/plle2_adv_inst/C
 关键参数：`-divide_by`、`-multiply_by`、`-edges {1 3 5}`（非 50% 占空比）、`-invert`。
 
 ## 2.4 虚拟时钟：不绑定端口的 `create_clock`
+
+> **人话版**：虚拟时钟 = “只存在于 FPGA 外面的钟”。它不驱动 FPGA 里的任何寄存器，只用来给 IO 约束当参考。
 
 ### 2.4.1 它是什么
 
@@ -238,6 +246,8 @@ check_timing                  ;# 逐项确认；no_input_delay/no_output_delay �
 
 ## 2.5 时钟关系：`set_clock_groups`
 
+> **人话版**：`set_clock_groups` = “这几组钟之间不用互相算 setup/hold”。它只屏蔽组与组之间，组内时钟照常分析。
+
 默认情况下，Vivado 会**分析所有时钟对之间的路径**。如果两个时钟本质异步（比如摄像头 pclk 和板上晶振），这种分析毫无意义，还会导致：
 
 - 出现大量"跨域违例"；
@@ -264,6 +274,8 @@ set_clock_groups -physically_exclusive -group [get_clocks clkC] -group [get_cloc
 
 ## 2.6 时钟不确定度与延迟
 
+> **人话版**：uncertainty 是“额外留的抖动/偏斜余量”；`-source` 延迟是“钟从源头走到定义点”；不带 `-source` 的延迟是“定义点走到寄存器”，物理时钟的这部分工具自己算。
+
 ```tcl
 # 用户额外的 uncertainty：会叠加在工具算的 jitter/phase error 之上，没有依据不要乱加
 set_clock_uncertainty 0.100 [get_clocks clk_out1_pll]
@@ -283,6 +295,8 @@ set_clock_latency -source 1.5 [get_clocks virt_tft]
 | 源同步接口 | 按接口规范给（含 PCB 偏斜） |
 
 ## 2.7 本仓库实例
+
+> **人话版**：报告里几十个时钟不用都背下来，先找自己设计里真正用的那几个；其余通常是 IP 内部时钟、PLL 反馈或虚拟参考。
 
 `hw/constrs/io.xdc`：只约束了 `clk50m`（最小可用版本）。
 

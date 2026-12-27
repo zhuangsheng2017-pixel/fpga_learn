@@ -3,6 +3,22 @@
 > 按 `docs/sta/` 下的 10 章依次学习。每章都有：**概念 → 规则 → XDC 写法 → 本仓库实例 → 练习 → 自测**。
 > 配套代码在 `hw/constrs/`（io.xdc、timing.xdc）与 `lessons/07`、`lessons/08`。
 
+## 最简理解（人话版，先看这个）
+
+| 你在写什么 | 人话 |
+| --- | --- |
+| `create_clock` | 告诉 Vivado：这个引脚上是一个多快的时钟 |
+| `create_generated_clock` | 告诉 Vivado：这个内部时钟是从哪个时钟分频或转发来的 |
+| `set_input_delay -max/-min` | 外面送来的数据，相对参考时钟最晚/最早什么时候到 FPGA 管脚 |
+| `set_output_delay -max/-min` | 外面接收端要求输出数据相对参考时钟提前/保持多少；这是换算后的外部预算 |
+| `set_clock_groups` | 这几组时钟之间不用互相做 setup/hold 检查 |
+| `set_false_path` | 这些路径不用检查 |
+| `set_multicycle_path` | 这些路径每 N 拍才检查一次，不是每拍都查 |
+| `set_clock_uncertainty` | 在工具算出的抖动/相位误差之外，再额外留的余量 |
+| `set_clock_latency` | 时钟从源头到定义点（`-source`）或定义点到寄存器（不带 `-source`）的延迟 |
+
+记不住公式没关系，先记住这张表，每章再往下展开。
+
 ## 目录
 
 | 章 | 文件 | 内容 | 预计 |
