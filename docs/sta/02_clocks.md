@@ -157,18 +157,18 @@ set_output_delay -clock virt_tft -min 1.000 [get_ports {TFT_rgb[*] TFT_hs TFT_vs
 
 1. **Tsu/Th 是屏的参数**：屏要求数据在它的采样沿前稳定 Tsu、沿后保持 Th（定义在屏的时钟输入脚上）。这是 datasheet 里的数，不是 `set_output_delay` 命令里的数。
 2. **`set_output_delay` 填的是“FPGA 外面要占用的时间”**：把屏的 Tsu/Th 和板级走线差合并，换算成相对于转发时钟的一个值。`-max` 给 setup 用，`-min` 给 hold 用：
-   - `-max = Tsu + t_data − t_clock`
-   - `-min = −Th + t_data − t_clock`
+   - `max_val = Tsu + t_data − t_clock`（填进 `-max` 选项）
+   - `min_val = −Th + t_data − t_clock`（填进 `-min` 选项）
 
    （`t_data` 是数据走线延迟，`t_clock` 是时钟走线延迟。本仓库的虚拟时钟没有单独建模 `t_clock`，下面先用简化的 `t_data` 讲。）
 3. **5.0 / 1.0 只是随手填的占位值，不是这块板的 Tsu/Th**。本仓库没有屏 datasheet，也没有 PCB 走线数据；这两个数只是让 Vivado 有东西可算、能检查 FPGA 内部路径。
 
 **具体例子（假设值，不是本仓库的数据）**：如果屏 datasheet 写 `Tsu = 2 ns`、`Th = 1 ns`，数据走线延迟约 `0.2 ns`，那么算出来是：
 
-- `-max = 2 + 0.2 = 2.2 ns`
-- `-min = −1 + 0.2 = −0.8 ns`
+- `max_val = 2 + 0.2 = 2.2 ns`（填进 `-max`）
+- `min_val = −1 + 0.2 = −0.8 ns`（填进 `-min`）
 
-`-min` 是负数完全正常——公式里本来就有 `−Th`。如果看到的 `-max/-min` 是 5.0/1.0，也只说明“填的人假设了外部要占这么多时间”，不能证明屏一定能采对。
+`min_val` 是负数完全正常——公式里本来就有 `−Th`。如果看到的 `max_val/min_val` 是 5.0/1.0，也只说明“填的人假设了外部要占这么多时间”，不能证明屏一定能采对。
 
 **工具拿这些数做什么**：Vivado 用 `-max/-min` 倒推“FPGA 内部最晚/最早什么时候把数据送到输出管脚”，再去检查内部路径。它不知道屏真正的 datasheet，也不知道 PCB 实际走了多长；数字填错，报告就会假通过。所以 5.0/1.0 只能让流程跑起来，**不能当上板签核依据**。
 
